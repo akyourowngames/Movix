@@ -389,6 +389,29 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      downloads_due_for_check: {
+        Args: {
+          p_limit?: number
+        }
+        Returns: {
+          download_id: number
+          title_id: number
+          media_type: string
+          host_id: number
+          url_b64: string
+        }[]
+      }
+      resolve_domain_route: {
+        Args: {
+          p_host: string
+        }
+        Returns: {
+          action: string
+          matched_brand_id: number | null
+          matched_status: string | null
+          redirect_domain: string | null
+        }[]
+      }
       track_analytics_event: {
         Args: {
           p_event: string

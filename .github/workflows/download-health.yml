@@ -1,0 +1,31 @@
+name: Download health check
+
+on:
+  schedule:
+    # Every 3 hours. GitHub may delay scheduled runs; the endpoint is idempotent.
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: download-health-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe due download links
+        env:
+          CRON_URL: ${{ secrets.CRON_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "CRON_URL and CRON_SECRET repository secrets are required" >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 120 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${CRON_URL%/}/api/cron/health-check?limit=100"
