@@ -1,0 +1,273 @@
+import type { Metadata } from 'next'
+import Image from 'next/image'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { AlertTriangle, ArrowLeft, HardDrive } from 'lucide-react'
+import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
+import { getImageUrl } from '@/lib/catalog'
+import { getTitleDownloads, groupDownloads, type DownloadMediaType } from '@/lib/downloads'
+import { isSupabaseConfigured } from '@/lib/supabase/server'
+import DownloadLinkButton from './DownloadLinkButton'
+import ReportLinkButton from './ReportLinkButton'
+
+export const dynamic = 'force-dynamic'
+
+type RouteParams = { type: string; id: string }
+
+const parseRoute = (params: RouteParams) => {
+  if (params.type !== 'movie' && params.type !== 'tv') return null
+  if (!/^\d{1,9}$/.test(params.id)) return null
+  return { mediaType: params.type as DownloadMediaType, titleId: Number(params.id) }
+}
+
+interface TitleDetails {
+  title?: string
+  name?: string
+  poster_path?: string | null
+  release_date?: string
+  first_air_date?: string
+  overview?: string
+}
+
+const loadDetails = async (
+  mediaType: DownloadMediaType,
+  id: string
+): Promise<TitleDetails | null> => {
+  try {
+    const details =
+      mediaType === 'movie' ? await getMovieDetails(id) : await getTVDetails(id)
+    if (!details || (details as { success?: boolean }).success === false) return null
+    return details as TitleDetails
+  } catch {
+    return null
+  }
+}
+
+const displayName = (details: TitleDetails | null, mediaType: DownloadMediaType, id: string) =>
+  (mediaType === 'movie' ? details?.title : details?.name) ||
+  `${mediaType === 'movie' ? 'Movie' : 'Series'} #${id}`
+
+export async function generateMetadata({
+  params,
+}: {
+  params: RouteParams
+}): Promise<Metadata> {
+  const parsed = parseRoute(params)
+  if (!parsed) {
+    return { title: 'Downloads not found', robots: { index: false, follow: false } }
+  }
+
+  const details = await loadDetails(parsed.mediaType, params.id)
+  const name = displayName(details, parsed.mediaType, params.id)
+
+  return {
+    title: `Download ${name}`,
+    description: `Verified download mirrors for ${name}. No account required.`,
+    robots: { index: false, follow: false },
+  }
+}
+
+const formatBytes = (bytes: number) => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return 'Size unknown'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let value = bytes
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
+}
+
+const formatDate = (value: string | null) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+const badgeClass =
+  'inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground'
+
+export default async function DownloadsPage({ params }: { params: RouteParams }) {
+  const parsed = parseRoute(params)
+  if (!parsed) notFound()
+
+  const [details, links] = await Promise.all([
+    loadDetails(parsed.mediaType, params.id),
+    getTitleDownloads(parsed.mediaType, parsed.titleId),
+  ])
+
+  const name = displayName(details, parsed.mediaType, params.id)
+  const year = String(details?.release_date || details?.first_air_date || '').slice(0, 4)
+  const overview = typeof details?.overview === 'string' ? details.overview : ''
+  const groups = groupDownloads(links)
+  const linkCount = links.length
+
+  return (
+    <main className="min-h-screen bg-background pb-24 pt-24">
+      <div className="page-shell max-w-5xl">
+        <Link
+          href={`/${parsed.mediaType}/${params.id}`}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to {parsed.mediaType === 'movie' ? 'movie' : 'series'}
+        </Link>
+
+        <header className="mt-6 flex flex-col gap-6 sm:flex-row">
+          <div className="relative aspect-[2/3] w-32 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5 sm:w-40">
+            {details?.poster_path ? (
+              <Image
+                src={getImageUrl(details.poster_path, 'w342')}
+                alt={`${name} poster`}
+                fill
+                sizes="(max-width: 640px) 128px, 160px"
+                className="object-cover"
+                priority
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                <HardDrive className="h-8 w-8" aria-hidden="true" />
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+              Downloads
+            </p>
+            <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-foreground sm:text-4xl">
+              {name}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {[year, parsed.mediaType === 'movie' ? 'Movie' : 'Series', `${linkCount} verified ${linkCount === 1 ? 'link' : 'links'}`, 'No account required']
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {overview && (
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                {overview.length > 220 ? `${overview.slice(0, 217).replace(/\s+\S*$/, '')}…` : overview}
+              </p>
+            )}
+            <p className="mt-4 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+              Files are hosted by third-party mirrors. We never proxy download traffic through our
+              servers — the button opens the host directly.
+            </p>
+          </div>
+        </header>
+
+        {!isSupabaseConfigured && (
+          <div className="mt-8 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-sm text-amber-100/90">
+            Download storage is not configured on this deployment.
+          </div>
+        )}
+
+        {groups.length === 0 ? (
+          <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center">
+            <HardDrive className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
+            <h2 className="mt-4 font-serif text-2xl text-foreground">No verified downloads yet</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              Links are checked every few hours and removed when a host drops them. Check back
+              soon, or use a streaming server in the meantime.
+            </p>
+            <Link
+              href={`/${parsed.mediaType}/${params.id}`}
+              className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/5"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to the title page
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-10 space-y-6">
+            {groups.map((group) => {
+              const groupCount = group.codecs.reduce((total, entry) => total + entry.links.length, 0)
+              const headingId = `resolution-${group.resolution.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`
+
+              return (
+                <section
+                  key={group.resolution}
+                  aria-labelledby={headingId}
+                  className="overflow-hidden rounded-2xl border border-white/10 bg-card/60"
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+                    <h2 id={headingId} className="font-serif text-xl text-foreground">
+                      {group.resolution}
+                    </h2>
+                    <span className="text-xs text-muted-foreground">
+                      {groupCount} {groupCount === 1 ? 'link' : 'links'}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-white/5">
+                    {group.codecs.map((codecGroup) => (
+                      <div key={codecGroup.codec} className="px-5 py-4">
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                          {codecGroup.codec}
+                        </h3>
+
+                        <ul className="mt-3 space-y-3">
+                          {codecGroup.links.map((link) => (
+                            <li
+                              key={link.id}
+                              className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
+                            >
+                              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-medium text-foreground">{link.hostName}</span>
+                                    <span className={badgeClass}>{link.audioTrack}</span>
+                                    <span className={badgeClass}>{formatBytes(link.fileSizeBytes)}</span>
+                                    {link.durabilityRank <= 2 && (
+                                      <span className="inline-flex items-center rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-emerald-300">
+                                        Durable host
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                                    {link.checksum && (
+                                      <p className="break-all">
+                                        <span className="text-muted-foreground/80">Checksum </span>
+                                        <code className="font-mono text-foreground/80">{link.checksum}</code>
+                                      </p>
+                                    )}
+                                    <p>
+                                      {link.verifiedAt
+                                        ? `Verified ${formatDate(link.verifiedAt)}`
+                                        : 'Awaiting verification'}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+                                  <DownloadLinkButton urlB64={link.urlB64} />
+                                  <ReportLinkButton downloadId={link.id} />
+                                </div>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        )}
+
+        <aside className="mt-10 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-sm text-amber-100/90">
+          <div className="flex gap-3">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>
+              Mirror links expire fast. If a download fails, hit <strong>Report dead link</strong>{' '}
+              and try another host. Links are re-checked automatically every few hours.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  )
+}

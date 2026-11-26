@@ -165,6 +165,221 @@ export type Database = {
         }
         Relationships: []
       }
+      brands: {
+        Row: {
+          created_at: string
+          dead_at: string | null
+          domain: string
+          id: number
+          router_id: string | null
+          status: string
+          tld_risk_score: number
+        }
+        Insert: {
+          created_at?: string
+          dead_at?: string | null
+          domain: string
+          id?: number
+          router_id?: string | null
+          status?: string
+          tld_risk_score?: number
+        }
+        Update: {
+          created_at?: string
+          dead_at?: string | null
+          domain?: string
+          id?: number
+          router_id?: string | null
+          status?: string
+          tld_risk_score?: number
+        }
+        Relationships: []
+      }
+      downloads: {
+        Row: {
+          added_at: string
+          audio_track: string
+          checksum: string | null
+          codec: string
+          file_size_bytes: number
+          host_id: number
+          id: number
+          media_type: string
+          resolution: string
+          status: string
+          title_id: number
+          url_b64: string
+          verified_at: string | null
+        }
+        Insert: {
+          added_at?: string
+          audio_track: string
+          checksum?: string | null
+          codec: string
+          file_size_bytes?: number
+          host_id: number
+          id?: number
+          media_type: string
+          resolution: string
+          status?: string
+          title_id: number
+          url_b64: string
+          verified_at?: string | null
+        }
+        Update: {
+          added_at?: string
+          audio_track?: string
+          checksum?: string | null
+          codec?: string
+          file_size_bytes?: number
+          host_id?: number
+          id?: number
+          media_type?: string
+          resolution?: string
+          status?: string
+          title_id?: number
+          url_b64?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "downloads_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "hosts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hosts: {
+        Row: {
+          dmca_velocity: number
+          durability_rank: number
+          id: number
+          is_p2p: boolean
+          name: string
+          requires_shortener: boolean
+        }
+        Insert: {
+          dmca_velocity?: number
+          durability_rank?: number
+          id?: number
+          is_p2p?: boolean
+          name: string
+          requires_shortener?: boolean
+        }
+        Update: {
+          dmca_velocity?: number
+          durability_rank?: number
+          id?: number
+          is_p2p?: boolean
+          name?: string
+          requires_shortener?: boolean
+        }
+        Relationships: []
+      }
+      links_health: {
+        Row: {
+          checked_at: string
+          download_id: number
+          id: number
+          latency_ms: number | null
+          result: string
+        }
+        Insert: {
+          checked_at?: string
+          download_id: number
+          id?: number
+          latency_ms?: number | null
+          result: string
+        }
+        Update: {
+          checked_at?: string
+          download_id?: number
+          id?: number
+          latency_ms?: number | null
+          result?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "links_health_download_id_fkey"
+            columns: ["download_id"]
+            isOneToOne: false
+            referencedRelation: "downloads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mirrors: {
+        Row: {
+          brand_id: number
+          domain: string
+          http_status: number | null
+          id: number
+          last_checked: string | null
+          ssl_valid: boolean | null
+          type: string
+        }
+        Insert: {
+          brand_id: number
+          domain: string
+          http_status?: number | null
+          id?: number
+          last_checked?: string | null
+          ssl_valid?: boolean | null
+          type?: string
+        }
+        Update: {
+          brand_id?: number
+          domain?: string
+          http_status?: number | null
+          id?: number
+          last_checked?: string | null
+          ssl_valid?: boolean | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mirrors_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reports: {
+        Row: {
+          created_at: string
+          download_id: number
+          id: number
+          reason: string
+          user_fingerprint: string
+        }
+        Insert: {
+          created_at?: string
+          download_id: number
+          id?: number
+          reason: string
+          user_fingerprint: string
+        }
+        Update: {
+          created_at?: string
+          download_id?: number
+          id?: number
+          reason?: string
+          user_fingerprint?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_download_id_fkey"
+            columns: ["download_id"]
+            isOneToOne: false
+            referencedRelation: "downloads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
