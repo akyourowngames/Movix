@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { Sparkles, X } from 'lucide-react'
 import { useLanguage } from '@/components/LanguageProvider'
+import { roadmapTitle, type RoadmapItem } from '@/lib/roadmap'
 import {
   CURRENT_RELEASE,
   WHATS_NEW_DISMISSED_EVENT,
@@ -16,12 +18,31 @@ export default function WhatsNewDialog() {
   const { language } = useLanguage()
   const l = (en: string, hi: string) => (language === 'hi' ? hi : en)
   const [open, setOpen] = useState(false)
+  const [shipped, setShipped] = useState<RoadmapItem[]>([])
 
   useEffect(() => {
     if (!isReleaseUnseen()) return
     const timer = setTimeout(() => setOpen(true), OPEN_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    void fetch(`/api/roadmap?release_id=${encodeURIComponent(CURRENT_RELEASE.id)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { items?: RoadmapItem[] } | null) => {
+        if (!cancelled) {
+          setShipped(Array.isArray(payload?.items) ? payload.items : [])
+        }
+      })
+      .catch(() => {
+        // Shipped-from-feedback is additive; ignore failures.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -83,6 +104,27 @@ export default function WhatsNewDialog() {
             </li>
           ))}
         </ul>
+
+        {shipped.length > 0 ? (
+          <div className="mt-4 rounded-xl border border-primary/25 bg-primary/[0.06] p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+              {l('Shipped from your feedback', 'आपके फीडबैक से रिलीज़')}
+            </p>
+            <ul className="mt-2 space-y-1.5">
+              {shipped.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={`/roadmap#request-${item.id}`}
+                    onClick={dismiss}
+                    className="text-sm text-white/80 underline-offset-2 transition-colors hover:text-primary hover:underline"
+                  >
+                    {roadmapTitle(item, language)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         <button
           type="button"

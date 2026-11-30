@@ -1,8 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Loader2, RefreshCw, Star, UserRound, Users } from 'lucide-react'
-import { FEEDBACK_CATEGORIES } from '@/lib/feedback'
+import { Loader2, Pencil, RefreshCw, Star, UserRound, Users } from 'lucide-react'
+import {
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_STATUSES,
+  FEEDBACK_STATUS_META,
+  isFeedbackStatus,
+  type FeedbackStatus,
+} from '@/lib/feedback'
+import FeedbackRowEditor from './FeedbackRowEditor'
 
 export interface FeedbackRow {
   id: number
@@ -15,6 +22,14 @@ export interface FeedbackRow {
   created_at: string
   is_guest: boolean
   display_name: string | null
+  status: string
+  public_title: string | null
+  public_title_hi: string | null
+  public_note: string | null
+  is_public: boolean
+  release_id: string | null
+  updated_at: string
+  vote_count: number
 }
 
 export interface FeedbackOverview {
@@ -23,6 +38,7 @@ export interface FeedbackOverview {
   guests: number
   distribution: { rating: number; count: number }[]
   categories: Record<string, number>
+  statuses?: Record<string, number>
   rows: FeedbackRow[]
 }
 
@@ -37,10 +53,23 @@ const ratingTone = (rating: number) => {
 
 const formatDate = (value: string) => value.slice(0, 10)
 
+const statusMeta = (status: string) =>
+  isFeedbackStatus(status) ? FEEDBACK_STATUS_META[status] : FEEDBACK_STATUS_META.new
+
+const countStatuses = (rows: FeedbackRow[]): Record<string, number> => {
+  const counts: Record<string, number> = {}
+  for (const row of rows) {
+    counts[row.status] = (counts[row.status] ?? 0) + 1
+  }
+  return counts
+}
+
 export default function FeedbackDashboard({ initial }: { initial: FeedbackOverview }) {
   const [data, setData] = useState(initial)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<'all' | FeedbackStatus>('all')
+  const [editingId, setEditingId] = useState<number | null>(null)
 
   const distribution = useMemo(() => {
     const counts = new Map(data.distribution.map((entry) => [entry.rating, entry.count]))
@@ -51,22 +80,25 @@ export default function FeedbackDashboard({ initial }: { initial: FeedbackOvervi
   }, [data.distribution])
 
   const maxCount = Math.max(1, ...distribution.map((entry) => entry.count))
-
   const categories = useMemo(
-    () =>
-      Object.entries(data.categories).sort(([, a], [, b]) => b - a),
+    () => Object.entries(data.categories).sort(([, a], [, b]) => b - a),
     [data.categories]
   )
-
+  const statusCounts = useMemo(
+    () => (data.statuses && Object.keys(data.statuses).length > 0 ? data.statuses : countStatuses(data.rows)),
+    [data.statuses, data.rows]
+  )
+  const rows = useMemo(
+    () => (filter === 'all' ? data.rows : data.rows.filter((row) => row.status === filter)),
+    [data.rows, filter]
+  )
   const members = Math.max(0, data.total - data.guests)
 
   const refresh = async () => {
     setRefreshing(true)
     setError(null)
     try {
-      const response = await fetch('/api/admin/feedback?limit=200&offset=0', {
-        cache: 'no-store',
-      })
+      const response = await fetch('/api/admin/feedback?limit=200&offset=0', { cache: 'no-store' })
       if (!response.ok) throw new Error('refresh_failed')
       setData((await response.json()) as FeedbackOverview)
     } catch {
@@ -74,6 +106,14 @@ export default function FeedbackDashboard({ initial }: { initial: FeedbackOvervi
     } finally {
       setRefreshing(false)
     }
+  }
+
+  const saved = (updated: FeedbackRow) => {
+    setData((current) => {
+      const nextRows = current.rows.map((row) => (row.id === updated.id ? updated : row))
+      return { ...current, rows: nextRows, statuses: countStatuses(nextRows) }
+    })
+    setEditingId(null)
   }
 
   return (
@@ -100,7 +140,7 @@ export default function FeedbackDashboard({ initial }: { initial: FeedbackOvervi
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-white/10 bg-card p-5">
           <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Responses</p>
           <p className="mt-2 font-display text-3xl font-bold text-white">{data.total}</p>
@@ -168,64 +208,138 @@ export default function FeedbackDashboard({ initial }: { initial: FeedbackOvervi
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-card">
-        <div className="border-b border-white/10 px-5 py-4">
+        <div className="border-b border-white/10 px-4 py-4 sm:px-5">
           <h2 className="text-sm font-semibold text-white">Latest responses</h2>
+          <div className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                filter === 'all'
+                  ? 'border-primary/60 bg-primary/15 text-primary'
+                  : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white'
+              }`}
+            >
+              All {data.rows.length}
+            </button>
+            {FEEDBACK_STATUSES.map((status) => {
+              const count = statusCounts[status] ?? 0
+              if (!count && filter !== status) return null
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setFilter(status)}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    filter === status
+                      ? 'border-primary/60 bg-primary/15 text-primary'
+                      : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white'
+                  }`}
+                >
+                  {FEEDBACK_STATUS_META[status].en} {count}
+                </button>
+              )
+            })}
+          </div>
         </div>
-        {data.rows.length === 0 ? (
+
+        {rows.length === 0 ? (
           <p className="px-5 py-8 text-sm text-muted-foreground">
-            No feedback yet. Share the site and check back.
+            {data.rows.length === 0
+              ? 'No feedback yet. Share the site and check back.'
+              : 'No responses with this status.'}
           </p>
         ) : (
           <ul className="divide-y divide-white/5">
-            {data.rows.map((row) => (
-              <li key={row.id} className="px-5 py-4">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold tabular-nums ${ratingTone(row.rating)}`}
-                  >
-                    <Star className="h-3 w-3 fill-current" aria-hidden="true" />
-                    {row.rating}/10
-                  </span>
-                  <span className="text-white/50">{formatDate(row.created_at)}</span>
-                  <span className="text-white/30">·</span>
-                  <span className="text-white/60">
-                    {row.is_guest ? 'Guest' : row.display_name || 'Member'}
-                  </span>
-                  {row.contact_email ? (
-                    <span className="truncate text-primary/80">{row.contact_email}</span>
-                  ) : null}
-                  {row.page_path ? (
-                    <span className="truncate text-white/30">{row.page_path}</span>
-                  ) : null}
-                </div>
-
-                {row.categories.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {row.categories.map((category) => (
-                      <span
-                        key={category}
-                        className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-white/60"
-                      >
-                        {categoryLabel(category)}
+            {rows.map((row) => {
+              const meta = statusMeta(row.status)
+              return (
+                <li key={row.id} className="px-4 py-4 sm:px-5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold tabular-nums ${ratingTone(row.rating)}`}
+                    >
+                      <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                      {row.rating}/10
+                    </span>
+                    <span className={`rounded-full border px-2 py-0.5 font-semibold ${meta.tone}`}>
+                      {meta.en}
+                    </span>
+                    {row.is_public ? (
+                      <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-primary">
+                        Public
                       </span>
-                    ))}
+                    ) : null}
+                    <span className="text-white/50">{formatDate(row.created_at)}</span>
+                    <span className="text-white/30">·</span>
+                    <span className="text-white/60">
+                      {row.is_guest ? 'Guest' : row.display_name || 'Member'}
+                    </span>
+                    {row.vote_count > 0 ? (
+                      <span className="text-primary/80">{row.vote_count} votes</span>
+                    ) : null}
+                    <span className="ml-auto flex items-center gap-2">
+                      {row.contact_email ? (
+                        <span className="hidden max-w-[180px] truncate text-primary/80 sm:inline">
+                          {row.contact_email}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(editingId === row.id ? null : row.id)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 text-xs font-medium text-white transition-colors hover:bg-white/5"
+                        aria-expanded={editingId === row.id}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {editingId === row.id ? 'Close' : 'Triage'}
+                      </button>
+                    </span>
                   </div>
-                ) : null}
 
-                {row.wants_next ? (
-                  <p className="mt-2 text-sm leading-6 text-white/80">
-                    <span className="font-medium text-white/50">Wants next: </span>
-                    {row.wants_next}
-                  </p>
-                ) : null}
-                {row.loves ? (
-                  <p className="mt-1 text-sm leading-6 text-white/80">
-                    <span className="font-medium text-white/50">Loves: </span>
-                    {row.loves}
-                  </p>
-                ) : null}
-              </li>
-            ))}
+                  {row.page_path ? (
+                    <p className="mt-1 truncate text-[11px] text-white/30">{row.page_path}</p>
+                  ) : null}
+
+                  {row.categories.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {row.categories.map((category) => (
+                        <span
+                          key={category}
+                          className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-white/60"
+                        >
+                          {categoryLabel(category)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {row.wants_next ? (
+                    <p className="mt-2 text-sm leading-6 text-white/80">
+                      <span className="font-medium text-white/50">Wants next: </span>
+                      {row.wants_next}
+                    </p>
+                  ) : null}
+                  {row.loves ? (
+                    <p className="mt-1 text-sm leading-6 text-white/80">
+                      <span className="font-medium text-white/50">Loves: </span>
+                      {row.loves}
+                    </p>
+                  ) : null}
+
+                  {row.is_public && row.public_title ? (
+                    <p className="mt-2 text-xs text-primary/80">
+                      Public: {row.public_title}
+                      {row.public_title_hi ? ` · ${row.public_title_hi}` : ''}
+                      {row.release_id ? ` · ${row.release_id}` : ''}
+                    </p>
+                  ) : null}
+
+                  {editingId === row.id ? (
+                    <FeedbackRowEditor row={row} onSaved={saved} onCancel={() => setEditingId(null)} />
+                  ) : null}
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>

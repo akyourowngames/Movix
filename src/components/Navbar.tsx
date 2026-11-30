@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Bookmark, Film, LogOut, MessageSquare, Search, Settings2, UserRound } from 'lucide-react'
+import { AlertCircle, Bookmark, Film, ListChecks, LogOut, MessageSquare, Search, Settings2, UserRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
@@ -159,6 +159,14 @@ export default function Navbar() {
                                         >
                                             <Settings2 className="h-4 w-4" />
                                             {l('Account settings', 'अकाउंट सेटिंग्स')}
+                                        </Link>
+                                        <Link
+                                            href="/roadmap#your-requests"
+                                            onClick={() => setMenuOpen(false)}
+                                            className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+                                        >
+                                            <ListChecks className="h-4 w-4" />
+                                            {l('My feedback', 'मेरा फीडबैक')}
                                         </Link>
                                         <FeedbackTrigger
                                             onClick={() => setMenuOpen(false)}

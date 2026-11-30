@@ -258,9 +258,16 @@ export type Database = {
           created_at: string
           guest_fingerprint: string | null
           id: number
+          is_public: boolean
           loves: string | null
           page_path: string | null
+          public_note: string | null
+          public_title: string | null
+          public_title_hi: string | null
           rating: number
+          release_id: string | null
+          status: string
+          updated_at: string
           user_id: string | null
           wants_next: string | null
         }
@@ -270,9 +277,16 @@ export type Database = {
           created_at?: string
           guest_fingerprint?: string | null
           id?: number
+          is_public?: boolean
           loves?: string | null
           page_path?: string | null
+          public_note?: string | null
+          public_title?: string | null
+          public_title_hi?: string | null
           rating: number
+          release_id?: string | null
+          status?: string
+          updated_at?: string
           user_id?: string | null
           wants_next?: string | null
         }
@@ -282,9 +296,16 @@ export type Database = {
           created_at?: string
           guest_fingerprint?: string | null
           id?: number
+          is_public?: boolean
           loves?: string | null
           page_path?: string | null
+          public_note?: string | null
+          public_title?: string | null
+          public_title_hi?: string | null
           rating?: number
+          release_id?: string | null
+          status?: string
+          updated_at?: string
           user_id?: string | null
           wants_next?: string | null
         }
@@ -294,6 +315,38 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_votes: {
+        Row: {
+          created_at: string
+          feedback_id: number
+          id: number
+          user_id: string | null
+          voter_fingerprint: string | null
+        }
+        Insert: {
+          created_at?: string
+          feedback_id: number
+          id?: number
+          user_id?: string | null
+          voter_fingerprint?: string | null
+        }
+        Update: {
+          created_at?: string
+          feedback_id?: number
+          id?: number
+          user_id?: string | null
+          voter_fingerprint?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_votes_feedback_id_fkey"
+            columns: ["feedback_id"]
+            isOneToOne: false
+            referencedRelation: "feedback"
             referencedColumns: ["id"]
           },
         ]
@@ -685,6 +738,39 @@ export type Database = {
         Args: {
           p_limit?: number
           p_offset?: number
+          p_status?: string | null
+        }
+        Returns: Json
+      }
+      feedback_mine: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      feedback_admin_update: {
+        Args: {
+          p_id: number
+          p_status: string
+          p_public_title?: string | null
+          p_public_title_hi?: string | null
+          p_public_note?: string | null
+          p_is_public?: boolean
+          p_release_id?: string | null
+        }
+        Returns: Json
+      }
+      roadmap_list: {
+        Args: {
+          p_limit?: number
+          p_fingerprint?: string | null
+          p_status?: string | null
+          p_release_id?: string | null
+        }
+        Returns: Json
+      }
+      roadmap_vote: {
+        Args: {
+          p_feedback_id: number
+          p_fingerprint?: string | null
         }
         Returns: Json
       }

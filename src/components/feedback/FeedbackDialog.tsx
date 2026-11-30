@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react'
 import { useAuth } from '@/components/AuthProvider'
 import { useLanguage } from '@/components/LanguageProvider'
@@ -192,13 +193,31 @@ export default function FeedbackDialog({ open, onClose }: FeedbackDialogProps) {
                 'धन्यवाद। हम हर जवाब पढ़ते हैं।'
               )}
             </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-bold text-black transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {l('Back to browsing', 'ब्राउज़िंग पर वापस')}
-            </button>
+            <div className="mt-4 flex flex-col items-stretch gap-2 sm:flex-row sm:justify-center">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-bold text-black transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {l('Back to browsing', 'ब्राउज़िंग पर वापस')}
+              </button>
+              <Link
+                href={user ? '/roadmap#your-requests' : '/roadmap'}
+                onClick={onClose}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/15 px-5 text-sm font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/5"
+              >
+                {user
+                  ? l('Track your requests', 'अपने अनुरोध देखें')
+                  : l('See what we are building', 'देखें हम क्या बना रहे हैं')}
+              </Link>
+            </div>
+            <p className="mt-3 text-[11px] text-white/35">
+              {l('We handle this data as described in our', 'हम यह डेटा इस नीति के अनुसार संभालते हैं')}{' '}
+              <Link href="/privacy" className="underline-offset-2 hover:text-white hover:underline">
+                {l('privacy policy', 'गोपनीयता नीति')}
+              </Link>
+              .
+            </p>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-5">

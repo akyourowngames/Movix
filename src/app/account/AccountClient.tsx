@@ -777,6 +777,21 @@ export default function AccountClient() {
             <div className="space-y-4">
               <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-black/20 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
+                  <p className="text-sm font-medium text-white">Your feedback</p>
+                  <p className="mt-0.5 text-xs text-white/40">
+                    See where the requests you sent stand on the roadmap.
+                  </p>
+                </div>
+                <Link
+                  href="/roadmap#your-requests"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white transition-colors hover:bg-white/5"
+                >
+                  Open roadmap
+                </Link>
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-black/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
                   <p className="text-sm font-medium text-white">Clear library</p>
                   <p className="mt-0.5 text-xs text-white/40">
                     Removes watch history, watchlist, favorites and resume points.
