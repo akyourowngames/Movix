@@ -1,19 +1,33 @@
 'use client'
 
-import { createBrowserClient } from '@supabase/ssr'
 import type { Database } from './types'
+import type { createBrowserClient } from '@supabase/ssr'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey)
 
-let browserClient: ReturnType<typeof createBrowserClient<Database>> | null = null
+type BrowserClient = ReturnType<typeof createBrowserClient<Database>>
 
-export const getSupabase = () => {
-  if (!supabaseUrl || !supabaseKey) return null
-  if (!browserClient) {
-    browserClient = createBrowserClient<Database>(supabaseUrl, supabaseKey)
+let browserClient: BrowserClient | null = null
+let browserClientPromise: Promise<BrowserClient | null> | null = null
+
+export const initializeSupabase = (): Promise<BrowserClient | null> => {
+  if (!supabaseUrl || !supabaseKey) return Promise.resolve(null)
+  if (browserClient) return Promise.resolve(browserClient)
+  if (!browserClientPromise) {
+    browserClientPromise = import('@supabase/ssr')
+      .then(({ createBrowserClient }) => {
+        browserClient = createBrowserClient<Database>(supabaseUrl, supabaseKey)
+        return browserClient
+      })
+      .catch((error: unknown) => {
+        browserClientPromise = null
+        throw error
+      })
   }
-  return browserClient
+  return browserClientPromise
 }
+
+export const getSupabase = () => browserClient

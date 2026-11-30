@@ -69,6 +69,20 @@ Password recovery, signup confirmation and email-change links all return through
 If the redirect URL is not allowlisted, Supabase falls back to the Site URL and
 the reset page may not receive a session.
 
+### Google sign-in (optional)
+
+1. Google Cloud Console → **APIs & Services → Credentials → Create OAuth client ID**
+   (type: Web application).
+2. Add the authorized redirect URI
+   `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. Supabase Dashboard → **Authentication → Providers → Google**: enable it and
+   paste the Google client ID and secret.
+4. Keep the redirect allowlist above — the app sends users back through
+   `/auth/callback`.
+
+No environment variables are needed. If the provider is not enabled, the login
+button shows a friendly message instead of failing silently.
+
 ## 4. Email delivery
 
 The app uses Supabase Auth’s email sending (`resetPasswordForEmail`,
@@ -96,6 +110,7 @@ the Supabase runtime.
 ## 6. Verification checklist
 
 - [ ] Sign up with a new address; confirm the email; land on `/account`.
+- [ ] Sign in with Google; confirm a profile row and avatar are created.
 - [ ] Log in, open `/account`.
 - [ ] Upload an avatar; confirm it appears in the navbar and profile page.
 - [ ] Change display name; refresh and confirm it persists.

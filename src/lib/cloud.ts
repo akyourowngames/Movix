@@ -8,7 +8,7 @@ import {
   type LocalProfile,
   type MediaKind,
 } from '@/hooks/useLocalProfile'
-import { getSupabase } from '@/lib/supabase/client'
+import { initializeSupabase } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/types'
 
 type WatchRow = Database['public']['Tables']['watch_history']['Row']
@@ -41,7 +41,7 @@ const EMPTY_LIBRARY: CloudLibrary = {
   playback: [],
 }
 
-type BrowserSupabase = NonNullable<ReturnType<typeof getSupabase>>
+type BrowserSupabase = NonNullable<Awaited<ReturnType<typeof initializeSupabase>>>
 
 // Actions fired right after a reload can run before AuthProvider sets cloudUserId.
 const resolveUserId = async (supabase: BrowserSupabase) => {
@@ -59,7 +59,7 @@ const isCurrentCloudUser = async (supabase: BrowserSupabase, userId: string) => 
 const mediaType = (type: MediaKind) => type
 
 export const fetchPlayback = async (tmdbId: number, type: MediaKind) => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return null
 
   const userId = cloudUserId ?? (await supabase.auth.getUser()).data.user?.id
@@ -78,7 +78,7 @@ export const fetchPlayback = async (tmdbId: number, type: MediaKind) => {
 }
 
 export const fetchLibrary = async (userId: string): Promise<CloudLibrary> => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return EMPTY_LIBRARY
 
   const [history, watchlist, likes, playback] = await Promise.all([
@@ -125,7 +125,7 @@ export const fetchLibrary = async (userId: string): Promise<CloudLibrary> => {
 }
 
 export const pushView = async (item: Omit<HistoryItem, 'at'>) => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return
   const userId = await resolveUserId(supabase)
   if (!userId) return
@@ -156,7 +156,7 @@ export const pushPlayback = async (entry: {
   title?: string | null
   serverId?: string
 }) => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return
   const userId = await resolveUserId(supabase)
   if (!userId) return
@@ -200,7 +200,7 @@ export const pushLike = async (
   item: { id: number; type: MediaKind; title?: string; poster?: string | null; genres?: number[] },
   liked: boolean
 ) => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return
   const userId = await resolveUserId(supabase)
   if (!userId) return
@@ -235,7 +235,7 @@ export const pushWatchlist = async (
   item: { id: number; type: MediaKind; title: string; poster?: string | null; genres?: number[]; language?: string },
   added: boolean
 ) => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return
   const userId = await resolveUserId(supabase)
   if (!userId) return
@@ -268,7 +268,7 @@ export const pushWatchlist = async (
 }
 
 const mergeLocalIntoCloud = async (userId: string, library: CloudLibrary) => {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) return false
 
   const local = getProfileSnapshot()
@@ -451,7 +451,7 @@ const hydrateLocal = (library: CloudLibrary) => {
  */
 export const syncOnSignIn = async (userId: string) => {
   try {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return false
 
     const { data: authData, error: authError } = await supabase.auth.getUser()

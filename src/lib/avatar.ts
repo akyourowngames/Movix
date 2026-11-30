@@ -1,6 +1,6 @@
 'use client'
 
-import { getSupabase } from '@/lib/supabase/client'
+import { initializeSupabase } from '@/lib/supabase/client'
 
 const AVATAR_SIZE = 320
 const MAX_SOURCE_BYTES = 6 * 1024 * 1024
@@ -90,7 +90,7 @@ export async function uploadAvatar({
   file: File
   previousUrl?: string | null
 }) {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) throw new Error('Accounts are not configured on this deployment.')
 
   const blob = await prepareAvatar(file)
@@ -134,7 +134,7 @@ export async function removeAvatar({
   userId: string
   previousUrl?: string | null
 }) {
-  const supabase = getSupabase()
+  const supabase = await initializeSupabase()
   if (!supabase) throw new Error('Accounts are not configured on this deployment.')
 
   const oldPath = avatarPathFromUrl(previousUrl)

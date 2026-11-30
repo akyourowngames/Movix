@@ -19,7 +19,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { friendlyAuthError, useAuth } from '@/components/AuthProvider'
-import { getSupabase } from '@/lib/supabase/client'
+import { initializeSupabase } from '@/lib/supabase/client'
 import { authCallbackUrl } from '@/lib/authRedirects'
 import { removeAvatar, uploadAvatar } from '@/lib/avatar'
 import { clearProfile } from '@/hooks/useLocalProfile'
@@ -225,7 +225,7 @@ export default function AccountClient() {
       return
     }
 
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) {
       setNameError('Accounts are not configured on this deployment.')
       return
@@ -261,7 +261,7 @@ export default function AccountClient() {
       return
     }
 
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) {
       setEmailError('Accounts are not configured on this deployment.')
       return
@@ -368,7 +368,7 @@ export default function AccountClient() {
 
   const handleConfirmedDanger = async () => {
     if (confirmText !== confirmWord) return
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) {
       setDangerError('Accounts are not configured on this deployment.')
       return

@@ -40,6 +40,29 @@ const strengthTone = (score: number) => {
   return 'bg-emerald-400'
 }
 
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true" focusable="false">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.96H1.26v3.09A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56V6.63H1.26a12 12 0 0 0 0 10.74l4.01-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.26 6.63l4.01 3.09C6.22 6.86 8.87 4.75 12 4.75z"
+      />
+    </svg>
+  )
+}
+
 function FieldLabel({
   htmlFor,
   index,
@@ -64,7 +87,15 @@ function FieldLabel({
 
 export default function AuthForm({ mode }: { mode: AuthMode }) {
   const isLogin = mode === 'login'
-  const { configured, loading: authLoading, user, signIn, signUp, resendConfirmation } = useAuth()
+  const {
+    configured,
+    loading: authLoading,
+    user,
+    signIn,
+    signInWithGoogle,
+    signUp,
+    resendConfirmation,
+  } = useAuth()
   const router = useRouter()
 
   const [email, setEmail] = useState('')
@@ -74,6 +105,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
   const [resending, setResending] = useState(false)
   const [nextPath, setNextPath] = useState('/')
 
@@ -149,6 +181,25 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       setError('We could not complete your request. Check your connection and try again.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleGoogleSignIn = async () => {
+    if (googleLoading) return
+    setError(null)
+    setInfo(null)
+    setGoogleLoading(true)
+
+    try {
+      const result = await signInWithGoogle(nextPath)
+      if (result.error) {
+        setError(result.error)
+        setGoogleLoading(false)
+      }
+      // On success the browser leaves for Google; keep the spinner on.
+    } catch {
+      setError('We could not start Google sign-in. Check your connection and try again.')
+      setGoogleLoading(false)
     }
   }
 
@@ -284,6 +335,27 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                     </p>
                   </div>
                 )}
+
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={!configured || submitting || googleLoading}
+                    className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-5 text-sm font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    {googleLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <GoogleIcon />
+                    )}
+                    {isLogin ? 'Continue with Google' : 'Sign up with Google'}
+                  </button>
+                  <div className="mt-4 flex items-center gap-3 text-[10px] uppercase tracking-[0.22em] text-white/30">
+                    <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                    or use email
+                    <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                  </div>
+                </div>
 
                 <form
                   onSubmit={handleSubmit}

@@ -25,6 +25,6 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.redirect(
-    `${origin}/login?error=${encodeURIComponent('Could not confirm your email. Try signing in.')}`
+    `${origin}/login?error=${encodeURIComponent('Could not complete sign-in. Please try again.')}`
   )
 }

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Flag, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client'
+import { initializeSupabase, isSupabaseConfigured } from '@/lib/supabase/client'
 
 const FINGERPRINT_KEY = 'ch:download-fp:v1'
 
@@ -31,7 +31,7 @@ export default function ReportLinkButton({ downloadId }: { downloadId: number })
   const report = async () => {
     if (state === 'sending' || state === 'done') return
 
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!isSupabaseConfigured || !supabase) {
       setState('error')
       return

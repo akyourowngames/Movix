@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client'
+import { initializeSupabase, isSupabaseConfigured } from '@/lib/supabase/client'
 import { detachUser, setCloudUser, syncOnSignIn } from '@/lib/cloud'
 import { authCallbackUrl } from '@/lib/authRedirects'
 
@@ -38,6 +38,7 @@ interface AuthContextValue {
   librarySyncError: boolean
   retryLibrarySync: () => Promise<boolean>
   signIn: (email: string, password: string) => Promise<AuthResult>
+  signInWithGoogle: (nextPath?: string) => Promise<AuthResult>
   signUp: (
     email: string,
     password: string,
@@ -78,6 +79,9 @@ export const friendlyAuthError = (message: string) => {
   if (/invalid format|unable to validate email/i.test(message)) {
     return 'Enter a valid email address.'
   }
+  if (/provider is not enabled|unsupported provider|provider.*not enabled/i.test(message)) {
+    return 'Google sign-in is not enabled on this deployment yet. Use email instead.'
+  }
   if (/email address.*already/i.test(message)) {
     return 'That email is already attached to another account.'
   }
@@ -95,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const currentUserIdRef = useRef<string | null>(null)
 
   const loadProfile = useCallback(async (userId: string): Promise<UserProfile | null> => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return null
 
     const { data, error } = await supabase
@@ -139,45 +143,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [librarySyncError, setLibrarySyncError] = useState(false)
 
   useEffect(() => {
-    const supabase = getSupabase()
-    if (!supabase) {
+    if (!isSupabaseConfigured) {
       setLoading(false)
       return
     }
 
     let cancelled = false
     let authEventObserved = false
+    let unsubscribe: (() => void) | null = null
 
-    void supabase.auth.getSession()
-      .then(({ data, error }) => {
-        if (cancelled || authEventObserved) return
-        if (error) {
-          setUser(null)
-          setProfileError('Unable to restore your session. Please refresh the page.')
+    void initializeSupabase()
+      .then((supabase) => {
+        if (cancelled) return
+        if (!supabase) {
+          setLoading(false)
           return
         }
-        setUser(data.session?.user ?? null)
+
+        void supabase.auth.getSession()
+          .then(({ data, error }) => {
+            if (cancelled || authEventObserved) return
+            if (error) {
+              setUser(null)
+              setProfileError('Unable to restore your session. Please refresh the page.')
+              return
+            }
+            setUser(data.session?.user ?? null)
+          })
+          .catch(() => {
+            if (!cancelled && !authEventObserved) {
+              setUser(null)
+              setProfileError('Unable to restore your session. Please refresh the page.')
+            }
+          })
+          .finally(() => {
+            if (!cancelled && !authEventObserved) setLoading(false)
+          })
+
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+          authEventObserved = true
+          setUser(session?.user ?? null)
+          setLoading(false)
+          setProfileError(null)
+        })
+        unsubscribe = () => listener.subscription.unsubscribe()
       })
       .catch(() => {
-        if (!cancelled && !authEventObserved) {
+        if (!cancelled) {
           setUser(null)
           setProfileError('Unable to restore your session. Please refresh the page.')
+          setLoading(false)
         }
       })
-      .finally(() => {
-        if (!cancelled && !authEventObserved) setLoading(false)
-      })
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      authEventObserved = true
-      setUser(session?.user ?? null)
-      setLoading(false)
-      setProfileError(null)
-    })
 
     return () => {
       cancelled = true
-      listener.subscription.unsubscribe()
+      unsubscribe?.()
     }
   }, [])
 
@@ -242,10 +263,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, loadProfile])
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return { error: 'Accounts are not configured on this deployment.' }
 
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return { error: error ? friendlyAuthError(error.message) : null }
+  }, [])
+
+  const signInWithGoogle = useCallback(async (nextPath = '/'): Promise<AuthResult> => {
+    const supabase = await initializeSupabase()
+    if (!supabase) return { error: 'Accounts are not configured on this deployment.' }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: authCallbackUrl(nextPath),
+        queryParams: { prompt: 'select_account' },
+      },
+    })
+
     return { error: error ? friendlyAuthError(error.message) : null }
   }, [])
 
@@ -256,7 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName?: string,
       nextPath?: string
     ): Promise<AuthResult> => {
-      const supabase = getSupabase()
+      const supabase = await initializeSupabase()
       if (!supabase) return { error: 'Accounts are not configured on this deployment.' }
 
       const { data, error } = await supabase.auth.signUp({
@@ -287,7 +323,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return
 
     const { error } = await supabase.auth.signOut()
@@ -298,7 +334,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resetAuthState])
 
   const signOutEverywhere = useCallback(async () => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return
 
     const { error } = await supabase.auth.signOut({ scope: 'global' })
@@ -309,7 +345,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resetAuthState])
 
   const requestPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return { error: 'Accounts are not configured on this deployment.' }
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -320,7 +356,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updatePassword = useCallback(async (password: string): Promise<AuthResult> => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return { error: 'Accounts are not configured on this deployment.' }
 
     const { error } = await supabase.auth.updateUser({ password })
@@ -328,7 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const resendConfirmation = useCallback(async (email: string): Promise<AuthResult> => {
-    const supabase = getSupabase()
+    const supabase = await initializeSupabase()
     if (!supabase) return { error: 'Accounts are not configured on this deployment.' }
 
     const { error } = await supabase.auth.resend({
@@ -400,6 +436,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       librarySyncError,
       retryLibrarySync,
       signIn,
+      signInWithGoogle,
       signUp,
       signOut,
       signOutEverywhere,
@@ -408,7 +445,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resendConfirmation,
       refreshProfile,
     }),
-    [loading, syncing, syncingUserId, user, profile, profileError, librarySyncError, signIn, signUp, signOut, signOutEverywhere, requestPasswordReset, updatePassword, resendConfirmation, refreshProfile, retryLibrarySync]
+    [loading, syncing, syncingUserId, user, profile, profileError, librarySyncError, signIn, signInWithGoogle, signUp, signOut, signOutEverywhere, requestPasswordReset, updatePassword, resendConfirmation, refreshProfile, retryLibrarySync]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
