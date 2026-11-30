@@ -1,0 +1,12 @@
+node_modules
+.next
+.next-*
+.env
+.env.*
+!.env.example
+.data
+matches.json
+.qoder
+.vercel
+*.tsbuildinfo
+*.log

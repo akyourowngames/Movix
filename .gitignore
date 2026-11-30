@@ -40,5 +40,8 @@ next-env.d.ts
 # local agent tooling state
 .qoder/
 
+# runtime sports feed store + lock
+/.data/
+
 # isolated verification builds
 /.next-verify/
