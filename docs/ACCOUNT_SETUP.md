@@ -83,6 +83,9 @@ the reset page may not receive a session.
 No environment variables are needed. If the provider is not enabled, the login
 button shows a friendly message instead of failing silently.
 
+The Google branding screen also requires a privacy policy URL. Use
+`https://cine-hindi.vercel.app/privacy` (served by `src/app/privacy/page.tsx`).
+
 ## 4. Email delivery
 
 The app uses Supabase Auth’s email sending (`resetPasswordForEmail`,

@@ -11,6 +11,8 @@ import { ToastProvider } from '@/components/ui/toast'
 import { FeedbackProvider } from '@/components/feedback/FeedbackProvider'
 import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
 import WhatsNewDialog from '@/components/WhatsNewDialog'
+import InstallPrompt from '@/components/pwa/InstallPrompt'
+import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
 import {
   AUTHOR,
   SITE_DESCRIPTION,
@@ -104,6 +106,13 @@ export default function RootLayout({
               "(function(){try{var l=localStorage.getItem('cinehindi:lang');if(l!=='hi'&&l!=='en')l='en';document.documentElement.dataset.lang=l;document.documentElement.lang=l==='hi'?'hi':'en';}catch(e){document.documentElement.dataset.lang='en';}})();",
           }}
         />
+        {/* Capture the install prompt before hydration so the banner can offer it later. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.__chInstallEvent=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__chInstallEvent=e;});",
+          }}
+        />
         <link rel="preconnect" href="https://image.tmdb.org" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://image.tmdb.org" />
         {/* Static, locally generated JSON-LD; serializeJsonLd escapes markup. */}
@@ -130,6 +139,10 @@ export default function RootLayout({
                 <ChromeGate>
                   <WhatsNewDialog />
                 </ChromeGate>
+                <ChromeGate>
+                  <InstallPrompt />
+                </ChromeGate>
+                <ServiceWorkerRegistrar />
                 <AnalyticsTracker />
               </FeedbackProvider>
             </ToastProvider>

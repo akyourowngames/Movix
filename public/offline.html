@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0d0f" />
+    <title>Offline · CineHindi</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at 30% 20%, rgba(240, 178, 50, 0.12), transparent 45%), #0b0d0f;
+        color: #f5f5f4;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #101114;
+        border-radius: 20px;
+        padding: 28px;
+        box-shadow: 0 40px 110px -50px rgba(0, 0, 0, 0.9);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; color: #f0b232; font-weight: 700; letter-spacing: 0.02em; }
+      .brand svg { width: 28px; height: 28px; }
+      h1 { margin: 18px 0 8px; font-size: 26px; line-height: 1.2; }
+      p { margin: 0 0 8px; color: #a1a1aa; font-size: 14px; line-height: 1.6; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+      button, a {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; padding: 0 18px; border-radius: 12px;
+        font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer;
+      }
+      button { border: 0; background: #f0b232; color: #000; }
+      a { border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; }
+      .hindi { margin-top: 14px; font-size: 13px; color: #71717a; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="13" y="14" width="38" height="36" rx="5" stroke="#F0B232" stroke-width="3" />
+          <path d="M20 14v36M44 14v36" stroke="#F0B232" stroke-width="2" opacity=".55" />
+          <rect x="16.5" y="19" width="4" height="5" rx="1" fill="#F0B232" />
+          <rect x="16.5" y="29.5" width="4" height="5" rx="1" fill="#F0B232" />
+          <rect x="43.5" y="19" width="4" height="5" rx="1" fill="#F0B232" />
+          <rect x="43.5" y="29.5" width="4" height="5" rx="1" fill="#F0B232" />
+        </svg>
+        CineHindi
+      </div>
+      <h1>You&rsquo;re offline</h1>
+      <p>The internet dropped mid-scene. Pages you already visited still work, and this screen will retry when you reconnect.</p>
+      <p class="hindi">आप ऑफ़लाइन हैं। जो पेज पहले खोले थे वे अभी भी काम करेंगे।</p>
+      <div class="actions">
+        <button type="button" onclick="location.reload()">Try again</button>
+        <a href="/">Cached home</a>
+      </div>
+    </main>
+  </body>
+</html>
