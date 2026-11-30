@@ -1,7 +1,6 @@
 'use client'
 
 import { useRef } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import MovieCard from './MovieCard'
 import type { Movie } from '@/lib/data'
@@ -18,7 +17,6 @@ interface MovieCarouselProps {
 
 export default function MovieCarousel({ title, hindiTitle, subtitle, movies, type = 'movie', variant = 'default' }: MovieCarouselProps) {
     const scrollRef = useRef<HTMLDivElement>(null)
-    const prefersReducedMotion = useReducedMotion()
     const { language } = useLanguage()
     const heading = language === 'hi' ? hindiTitle || title : title
     const showSubtitle = language === 'en' && Boolean(subtitle)
@@ -27,7 +25,7 @@ export default function MovieCarousel({ title, hindiTitle, subtitle, movies, typ
         if (scrollRef.current) {
             scrollRef.current.scrollBy({
                 left: -600,
-                behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
             })
         }
     }
@@ -36,7 +34,7 @@ export default function MovieCarousel({ title, hindiTitle, subtitle, movies, typ
         if (scrollRef.current) {
             scrollRef.current.scrollBy({
                 left: 600,
-                behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
             })
         }
     }

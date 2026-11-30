@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Play, Plus, ChevronLeft, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useLanguage } from '@/components/LanguageProvider'
@@ -20,16 +19,23 @@ interface HeroSectionProps {
   movies: HeroMovie[]
 }
 
-const backdropUrl = (path: string | null) =>
-  path ? `https://image.tmdb.org/t/p/w1280${path}` : ''
+const backdropUrl = (path: string | null, width = 'w1280') =>
+  path ? `https://image.tmdb.org/t/p/${width}${path}` : ''
 
 export default function HeroSection({ movies }: HeroSectionProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [direction, setDirection] = useState(0)
-  const prefersReducedMotion = useReducedMotion()
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const [pageVisible, setPageVisible] = useState(true)
   const { language } = useLanguage()
   const l = (en: string, hi: string) => (language === 'hi' ? hi : en)
+
+  useEffect(() => {
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const updateMotionPreference = () => setPrefersReducedMotion(motionQuery.matches)
+    updateMotionPreference()
+    motionQuery.addEventListener('change', updateMotionPreference)
+    return () => motionQuery.removeEventListener('change', updateMotionPreference)
+  }, [])
 
   const currentMovie = movies[currentIndex]
 
@@ -43,7 +49,6 @@ export default function HeroSection({ movies }: HeroSectionProps) {
   useEffect(() => {
     if (movies.length <= 1 || prefersReducedMotion || !pageVisible) return
     const timer = setInterval(() => {
-      setDirection(1)
       setCurrentIndex((prev) => (prev + 1) % movies.length)
     }, 6000)
     return () => clearInterval(timer)
@@ -53,56 +58,43 @@ export default function HeroSection({ movies }: HeroSectionProps) {
     if (movies.length <= 1) return
     const next = movies[(currentIndex + 1) % movies.length]
     if (!next?.backdrop_path) return
-    const img = new window.Image()
-    img.src = backdropUrl(next.backdrop_path)
+    let img: HTMLImageElement | null = null
+    let fallbackTimer: number | undefined
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
+      cancelIdleCallback?: (handle: number) => void
+    }
+    const preload = () => {
+      if (document.visibilityState !== 'visible') return
+      img = new window.Image()
+      img.decoding = 'async'
+      img.fetchPriority = 'low'
+      img.src = backdropUrl(next.backdrop_path, window.innerWidth <= 767 ? 'w780' : 'w1280')
+    }
+    const idleHandle = idleWindow.requestIdleCallback?.(preload, { timeout: 1200 })
+    if (idleHandle === undefined) fallbackTimer = window.setTimeout(preload, 300)
+
+    return () => {
+      if (idleHandle !== undefined) idleWindow.cancelIdleCallback?.(idleHandle)
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+      if (img) img.src = ''
+    }
   }, [currentIndex, movies])
 
   if (!currentMovie) return null
 
   const handleNext = () => {
-    setDirection(1)
     setCurrentIndex((prev) => (prev + 1) % movies.length)
   }
 
   const handlePrev = () => {
-    setDirection(-1)
     setCurrentIndex((prev) => (prev - 1 + movies.length) % movies.length)
-  }
-
-  const slideVariants = {
-    enter: (direction: number) => ({
-      x: direction > 0 ? 1000 : -1000,
-      opacity: 0,
-    }),
-    center: {
-      zIndex: 1,
-      x: 0,
-      opacity: 1,
-    },
-    exit: (direction: number) => ({
-      zIndex: 0,
-      x: direction < 0 ? 1000 : -1000,
-      opacity: 0,
-    }),
   }
 
   return (
     <section className="relative flex min-h-[540px] w-full items-center overflow-hidden pb-16 pt-28 sm:min-h-[600px] md:min-h-[660px] md:pt-32">
       {/* Animated Background Images */}
-      <AnimatePresence initial={false} custom={direction}>
-        <motion.div
-          key={currentIndex}
-          custom={direction}
-          variants={slideVariants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={prefersReducedMotion ? { duration: 0 } : {
-            x: { type: 'tween', duration: 0.35, ease: 'easeOut' },
-            opacity: { duration: 0.35 },
-          }}
-          className="absolute inset-0 z-0"
-        >
+        <div key={currentIndex} className="absolute inset-0 z-0 animate-[hero-fade-in_350ms_ease-out]">
           {currentMovie.backdrop_path && (
             <Image
               src={backdropUrl(currentMovie.backdrop_path)}
@@ -113,8 +105,7 @@ export default function HeroSection({ movies }: HeroSectionProps) {
               className="object-cover object-center"
             />
           )}
-        </motion.div>
-      </AnimatePresence>
+        </div>
 
       {/* Overlays */}
       <div className="absolute inset-0 z-10 bg-gradient-to-r from-background via-background/85 to-background/25" />
@@ -150,7 +141,6 @@ export default function HeroSection({ movies }: HeroSectionProps) {
               key={index}
               type="button"
               onClick={() => {
-                setDirection(index > currentIndex ? 1 : -1)
                 setCurrentIndex(index)
               }}
               aria-label={`Show featured title ${index + 1}: ${movies[index].title}`}
@@ -170,27 +160,14 @@ export default function HeroSection({ movies }: HeroSectionProps) {
 
       {/* Content */}
       <div className="page-shell relative z-20">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentIndex}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -30 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.5 }}
-            className="max-w-xl md:max-w-[600px]"
-          >
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.8, delay: prefersReducedMotion ? 0 : 0.2 }}
-              className="mb-4 inline-flex items-center border-l-2 border-primary py-1 pl-3"
-            >
+          <div key={currentIndex} className="max-w-xl animate-[soft-rise-in_400ms_ease-out] md:max-w-[600px]">
+            <div className="mb-4 inline-flex items-center border-l-2 border-primary py-1 pl-3">
               <span className="eyebrow text-primary">
                 {currentMovie.media_type === 'tv'
                   ? l('Series Premiere', 'सीरीज़ प्रीमियर')
                   : l('Exclusive Premiere', 'एक्सक्लूसिव प्रीमियर')}
               </span>
-            </motion.div>
+            </div>
 
             {/* Movie Title - Shows original Hindi title */}
             <h1 className="relative z-20 mb-4 font-display text-[clamp(2.4rem,5.5vw,5.25rem)] font-semibold leading-[0.98] tracking-tight text-white">
@@ -215,16 +192,15 @@ export default function HeroSection({ movies }: HeroSectionProps) {
                 </Link>
               </div>
 
-              <motion.button
+              <button
                 type="button"
                 className="flex min-h-12 items-center gap-2 rounded-full border border-white/30 bg-black/25 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Plus className="w-3 h-3 md:w-4 md:h-4" />
                 {l('Free Trial', 'फ्री ट्रायल')}
-              </motion.button>
+              </button>
             </div>
-          </motion.div>
-        </AnimatePresence>
+          </div>
       </div>
     </section>
   )
