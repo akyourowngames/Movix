@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Hls from 'hls.js'
+import type Hls from 'hls.js'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   Play,
@@ -26,6 +26,10 @@ interface HLSPlayerProps {
   subtitleLabel?: string
   subtitleLang?: string
   onError?: () => void
+  /** Exposes the underlying <video> so watch party sync can control it. */
+  onVideoElement?: (element: HTMLVideoElement | null) => void
+  /** Expand the whole watch-party stage, including its conversation panel. */
+  fullscreenTarget?: { current: HTMLElement | null }
 }
 
 export default function HLSPlayer({
@@ -36,6 +40,8 @@ export default function HLSPlayer({
   subtitleLabel,
   subtitleLang,
   onError,
+  onVideoElement,
+  fullscreenTarget,
 }: HLSPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
@@ -50,6 +56,12 @@ export default function HLSPlayer({
   useEffect(() => {
     onErrorRef.current = onError
   }, [onError])
+
+  // Publish the media element for the watch party player adapter.
+  useEffect(() => {
+    onVideoElement?.(videoRef.current)
+    return () => onVideoElement?.(null)
+  }, [onVideoElement])
 
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -91,7 +103,7 @@ export default function HLSPlayer({
     setCurrentQuality(-1)
     recoveryRef.current = { network: 0, media: 0 }
 
-    if (sourceType === 'file') {
+    const attachNativeSource = () => {
       nativeSource = true
       video.addEventListener('loadedmetadata', handleNativeLoadedMetadata)
       video.addEventListener('error', handleNativeError)
@@ -101,8 +113,18 @@ export default function HLSPlayer({
       } catch {
         handleNativeError()
       }
-    } else if (Hls.isSupported()) {
-      const hls = new Hls({
+    }
+
+    const attachHlsSource = (HlsLibrary: typeof import('hls.js').default) => {
+      if (!active) return
+      if (!HlsLibrary.isSupported()) {
+        setError(true)
+        setIsBuffering(false)
+        onErrorRef.current?.()
+        return
+      }
+
+      const hls = new HlsLibrary({
         enableWorker: true,
         lowLatencyMode: true,
       })
@@ -110,22 +132,22 @@ export default function HLSPlayer({
       hls.loadSource(src)
       hls.attachMedia(video)
 
-      hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+      hls.on(HlsLibrary.Events.MANIFEST_PARSED, (_event, data) => {
         setIsBuffering(false)
         setQualities(data.levels.map((level) => level.height))
         setCurrentQuality(-1) // Auto quality
       })
 
-      hls.on(Hls.Events.ERROR, (event, data) => {
+      hls.on(HlsLibrary.Events.ERROR, (_event, data) => {
         if (!active || !data.fatal) return
 
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && recoveryRef.current.network < 1) {
+        if (data.type === HlsLibrary.ErrorTypes.NETWORK_ERROR && recoveryRef.current.network < 1) {
           recoveryRef.current.network += 1
           hls.startLoad()
           return
         }
 
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && recoveryRef.current.media < 1) {
+        if (data.type === HlsLibrary.ErrorTypes.MEDIA_ERROR && recoveryRef.current.media < 1) {
           recoveryRef.current.media += 1
           hls.recoverMediaError()
           return
@@ -137,30 +159,32 @@ export default function HLSPlayer({
       })
 
       hlsRef.current = hls
+      hlsInstance = hls
+    }
 
-      return () => {
-        active = false
-        if (hlsRef.current === hls) hlsRef.current = null
-        hls.destroy()
-      }
+    let hlsInstance: Hls | null = null
+    if (sourceType === 'file') {
+      attachNativeSource()
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      // Native HLS support (Safari)
-      nativeSource = true
-      video.addEventListener('loadedmetadata', handleNativeLoadedMetadata)
-      video.addEventListener('error', handleNativeError)
-      try {
-        video.src = src
-        video.load()
-      } catch {
-        handleNativeError()
-      }
+      // Prefer native HLS (for example, Safari) without downloading hls.js.
+      attachNativeSource()
     } else {
-      setError(true)
-      setIsBuffering(false)
+      void import('hls.js')
+        .then(({ default: HlsLibrary }) => attachHlsSource(HlsLibrary))
+        .catch(() => {
+          if (!active) return
+          setError(true)
+          setIsBuffering(false)
+          onErrorRef.current?.()
+        })
     }
 
     return () => {
       active = false
+      if (hlsInstance) {
+        if (hlsRef.current === hlsInstance) hlsRef.current = null
+        hlsInstance.destroy()
+      }
       if (nativeSource) {
         video.removeEventListener('loadedmetadata', handleNativeLoadedMetadata)
         video.removeEventListener('error', handleNativeError)
@@ -339,10 +363,11 @@ export default function HLSPlayer({
   }
 
   const toggleFullscreen = () => {
-    if (!containerRef.current) return
+    const target = fullscreenTarget?.current ?? containerRef.current
+    if (!target) return
 
     if (!document.fullscreenElement) {
-      void containerRef.current.requestFullscreen().catch(() => {
+      void target.requestFullscreen().catch(() => {
         // Fullscreen can be denied by browser policy; keep playback usable.
       })
     } else {

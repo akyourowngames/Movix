@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { getMovieDetails } from '@/lib/tmdb'
 import { getImageUrl } from '@/lib/catalog'
 import VideoPlayer from '@/components/VideoPlayer'
+import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import TrailerButton from '@/components/TrailerButton'
 import TrackView from '@/components/TrackView'
 import { Star, Clock, Calendar, Users, Play } from 'lucide-react'
@@ -283,6 +284,11 @@ export default async function MoviePage({ params, searchParams }: { params: { id
                 <span className="lang-hi">अभी देखें</span>
               </a>
               <TrailerButton trailers={trailers} title={movie.title} />
+              <WatchPartyLauncher
+                movieId={params.id}
+                title={movie.title}
+                backdropPath={movie.backdrop_path}
+              />
             </div>
 
             {/* Cast */}

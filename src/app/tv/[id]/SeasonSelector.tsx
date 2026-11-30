@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ChevronDown, Play } from 'lucide-react'
 import VideoPlayer from '@/components/VideoPlayer'
+import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import { useAuth } from '@/components/AuthProvider'
 import { fetchPlayback } from '@/lib/cloud'
 
@@ -514,17 +515,31 @@ export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isA
           </button>
         </div>
       ) : episodes.length > 0 ? (
-        <VideoPlayer
-          tmdbId={tmdbId}
-          imdbId={imdbId}
-          type="tv"
-          season={selectedSeason}
-          episode={selectedEpisode}
-          title={`${showTitle} - S${selectedSeason}E${selectedEpisode}`}
-          isAnime={isAnime}
-          seasonName={currentSeason?.name}
-          initialServerId={initialServerId ?? resumeServerId}
-        />
+        <>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm text-muted-foreground">
+              Watching <span className="font-medium text-white">{currentEpisode?.name || `Episode ${selectedEpisode}`}</span>
+            </p>
+            <WatchPartyLauncher
+              movieId={tmdbId}
+              title={`${showTitle} - S${selectedSeason}E${selectedEpisode}`}
+              mediaType="tv"
+              season={selectedSeason}
+              episode={selectedEpisode}
+            />
+          </div>
+          <VideoPlayer
+            tmdbId={tmdbId}
+            imdbId={imdbId}
+            type="tv"
+            season={selectedSeason}
+            episode={selectedEpisode}
+            title={`${showTitle} - S${selectedSeason}E${selectedEpisode}`}
+            isAnime={isAnime}
+            seasonName={currentSeason?.name}
+            initialServerId={initialServerId ?? resumeServerId}
+          />
+        </>
       ) : (
         <div
           className="aspect-video w-full flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 p-8 text-center text-sm text-muted-foreground"

@@ -1,19 +1,30 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
-import { RefreshCw, Wifi, WifiOff, Info } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { Check, ChevronDown, Maximize, RefreshCw, Wifi, WifiOff } from 'lucide-react'
 import { recordPlayback } from '@/lib/profileActions'
-import HLSPlayer from '@/components/HLSPlayer'
+import {
+  createEmbedWatchPartyPlayer,
+  createMediaElementWatchPartyPlayer,
+  registerWatchPartyPlayer,
+} from '@/lib/watchPartyProtocol'
 import { useLanguage } from '@/components/LanguageProvider'
+
+const HLSPlayer = dynamic(() => import('@/components/HLSPlayer'), {
+  ssr: false,
+  loading: () => (
+    <div role="status" aria-label="Loading video player" className="flex h-full w-full items-center justify-center bg-black">
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-primary" />
+    </div>
+  ),
+})
 
 interface StreamServer {
   id: string
   name: string
   note: string
-  banner?: string
   requiresImdb?: boolean
-  mobileFriendly?: boolean
   animeOnly?: boolean
   kind?: 'iframe' | 'resolver'
   languages: ('hi' | 'en' | 'ja')[]
@@ -44,7 +55,6 @@ const SERVERS: StreamServer[] = [
     tv: (id: string, s: number, e: number) =>
       `https://rozgarlelo.modiplay.xyz/embed/tmdb/tv?id=${id}&s=${s}&e=${e}`,
     note: 'Hindi • Movies & web series',
-    mobileFriendly: true,
     languages: ['hi'],
   },
   {
@@ -53,7 +63,6 @@ const SERVERS: StreamServer[] = [
     movie: (id: string) => `https://nxsha.space/embed/movie/${id}?lang=hindi&autoplay=true`,
     tv: (id: string, s: number, e: number) => `https://nxsha.space/embed/tv/${id}/${s}/${e}?lang=hindi&autoplay=true`,
     note: 'Hindi • Hollywood & Bollywood',
-    banner: '🇮🇳 Hindi audio — Hollywood & Bollywood',
     languages: ['hi'],
   },
   {
@@ -63,7 +72,6 @@ const SERVERS: StreamServer[] = [
     tv: (_id: string, _s: number, _e: number, imdbId?: string) => `https://slast430did.com/play/${imdbId}`,
     note: 'Hindi only • Exclusive',
     requiresImdb: true,
-    banner: '🇮🇳 Hindi exclusive — Hindi dubbed movies & shows',
     languages: ['hi'],
   },
   {
@@ -92,9 +100,7 @@ const SERVERS: StreamServer[] = [
     tv: (id: string, s: number, e: number, _imdbId?: string, seasonName?: string) =>
       `/api/aniwaves?type=tv&tmdbId=${encodeURIComponent(id)}&season=${s}&episode=${e}${seasonName ? `&seasonName=${encodeURIComponent(seasonName)}` : ''}`,
     note: 'Anime only • Japanese sub/dub • AniWaves direct player',
-    banner: '🌊 AniWaves — direct sub/dub HLS player. If one server fails, switch to Anime Hindi or VidSrc.',
     languages: ['ja', 'en'],
-    mobileFriendly: true,
   },
   {
     id: 'anime-hindi',
@@ -106,9 +112,7 @@ const SERVERS: StreamServer[] = [
     tv: (id: string, s: number, e: number) =>
       `/api/anime-hindi?type=tv&tmdbId=${encodeURIComponent(id)}&season=${s}&episode=${e}`,
     note: 'Anime only • Hindi dub • Auto-failover: Hindidub → HDAnime',
-    banner: '🇮🇳 Anime Hindi — auto-picks a working Hindi-dub source (Hindidub, then HDAnime).',
     languages: ['hi'],
-    mobileFriendly: true,
   },
 ]
 
@@ -133,6 +137,10 @@ interface VideoPlayerProps {
   isAnime?: boolean
   seasonName?: string
   initialServerId?: string
+  /** When set, exposes a player adapter under this room id for watch party sync. */
+  watchPartyPlayerId?: string
+  /** Makes the player's fullscreen control expand the room stage and chat. */
+  watchPartyFullscreenTarget?: { current: HTMLElement | null }
 }
 
 export default function VideoPlayer({
@@ -145,6 +153,8 @@ export default function VideoPlayer({
   isAnime = false,
   seasonName,
   initialServerId,
+  watchPartyPlayerId,
+  watchPartyFullscreenTarget,
 }: VideoPlayerProps) {
   const isServerAvailable = (server: StreamServer) =>
     (!server.animeOnly || isAnime) && (!server.requiresImdb || Boolean(imdbId))
@@ -154,46 +164,37 @@ export default function VideoPlayer({
       : -1
     return preferred >= 0 ? preferred : SERVERS.findIndex(isServerAvailable)
   })()
+  const hasPreferredServer = Boolean(
+    initialServerId && SERVERS.some((server) => server.id === initialServerId && isServerAvailable(server)),
+  )
   const [serverIndex, setServerIndex] = useState(initialServerIndex >= 0 ? initialServerIndex : 0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [frameLoaded, setFrameLoaded] = useState(false)
   const [iframeKey, setIframeKey] = useState(0)
   const [frameIdentity, setFrameIdentity] = useState(`${tmdbId}:${type}:${season}:${episode}`)
-  const [isLocalhost, setIsLocalhost] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
   const [resolved, setResolved] = useState<{
     src: string
     mode: 'hls' | 'file' | 'iframe'
-    provider: string
-    server: string
-    verified: boolean
     subtitleSrc?: string
   } | null>(null)
+  const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null)
   const mobileDefaultApplied = useRef(false)
-  const prefersReducedMotion = useReducedMotion()
   const { language } = useLanguage()
 
   const currentServer = SERVERS[serverIndex]
   const isResolver = currentServer.kind === 'resolver'
 
-  // Check if running on localhost (client-side only)
-  useEffect(() => {
-    setIsLocalhost(window.location.hostname.includes('localhost'))
-  }, [])
-
-  // Some embed providers reject mobile playback. Start phones on AutoEmbed.
+  // Prefer AutoEmbed on phones unless the user already chose a server.
   useEffect(() => {
     if (mobileDefaultApplied.current) return
     mobileDefaultApplied.current = true
     const mobile = window.matchMedia('(max-width: 767px)').matches
-    setIsMobile(mobile)
-    if (!mobile) return
+    if (!mobile || hasPreferredServer) return
     if (AUTO_EMBED_INDEX > 0) {
       setServerIndex(AUTO_EMBED_INDEX)
       setIframeKey((key) => key + 1)
     }
-  }, [])
+  }, [hasPreferredServer])
 
   const currentFrameIdentity = `${tmdbId}:${type}:${season}:${episode}`
 
@@ -202,7 +203,6 @@ export default function VideoPlayer({
     setFrameIdentity(currentFrameIdentity)
     setLoading(true)
     setError(false)
-    setFrameLoaded(false)
   }, [currentFrameIdentity, frameIdentity])
 
   useEffect(() => {
@@ -221,7 +221,6 @@ export default function VideoPlayer({
     setResolved(null)
     setLoading(true)
     setError(false)
-    setFrameLoaded(false)
 
     fetch(resolverUrl, { cache: 'no-store', signal: controller.signal })
       .then((response) => {
@@ -235,14 +234,10 @@ export default function VideoPlayer({
         setResolved({
           src: String(data.url),
           mode,
-          provider: String(data.provider || ''),
-          server: String(data.server || ''),
-          verified: Boolean(data.verified),
           subtitleSrc: data.subtitleSrc ? String(data.subtitleSrc) : undefined,
         })
         if (mode !== 'iframe') {
           setLoading(false)
-          setFrameLoaded(true)
         }
       })
       .catch((err) => {
@@ -286,7 +281,20 @@ export default function VideoPlayer({
   const streamSrc = isResolver && resolved && resolved.mode !== 'iframe' ? resolved.src : null
   const streamMode = resolved?.mode === 'file' ? 'file' : 'hls'
   const externalUrl = isResolver ? resolved?.src || '' : getEmbedUrl()
-  const isStreamMode = Boolean(streamSrc)
+
+  // Expose a player adapter for watch party sync. HLS/file streams are fully
+  // seekable; third-party iframes are honestly reported as 'embed'.
+  useEffect(() => {
+    if (!watchPartyPlayerId) return
+    if (streamSrc) {
+      if (!videoElement) return
+      return registerWatchPartyPlayer(
+        watchPartyPlayerId,
+        createMediaElementWatchPartyPlayer(videoElement)
+      )
+    }
+    return registerWatchPartyPlayer(watchPartyPlayerId, createEmbedWatchPartyPlayer())
+  }, [watchPartyPlayerId, streamSrc, videoElement])
 
   const handleServerChange = (index: number) => {
     if (index === serverIndex) return
@@ -294,7 +302,6 @@ export default function VideoPlayer({
     setResolved(null)
     setLoading(true)
     setError(false)
-    setFrameLoaded(false)
     setIframeKey(prev => prev + 1)
   }
 
@@ -302,7 +309,6 @@ export default function VideoPlayer({
     setResolved(null)
     setLoading(true)
     setError(false)
-    setFrameLoaded(false)
     setIframeKey(prev => prev + 1)
   }
 
@@ -317,96 +323,107 @@ export default function VideoPlayer({
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className="watch-party-video-player w-full space-y-4">
       {/* Server Switcher */}
-      <div className="flex flex-wrap gap-2 items-center">
-        <span className="mr-2 hidden text-xs uppercase tracking-widest text-muted-foreground sm:block">
-          Servers:
-        </span>
-        {SERVERS.map((s, i) => {
-          if (!isAvailable(s)) return null
+      <section
+        aria-labelledby="stream-server-heading"
+        className="watch-party-server-picker rounded-xl border border-white/10 bg-white/[0.025] p-3 sm:p-4"
+      >
+        <div className="mb-3 flex flex-col gap-1 sm:mb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div>
+            <h2 id="stream-server-heading" className="text-sm font-semibold text-white sm:text-base">
+              Choose a server
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+              Switch anytime if playback does not start.
+            </p>
+          </div>
+          <p className="hidden text-xs text-muted-foreground sm:block">
+            {SERVERS.filter(isAvailable).length} options available
+          </p>
+        </div>
 
-          return (
-            <motion.button
-              key={s.name}
-              type="button"
-              aria-pressed={serverIndex === i}
-              whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
-              onClick={() => handleServerChange(i)}
-              className={`relative inline-flex min-h-11 min-w-[44px] items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-                serverIndex === i
-                  ? 'bg-primary text-black shadow-[0_0_16px_hsla(var(--primary)/0.5)]'
-                  : 'bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-white border border-white/10'
-              }`}
+        <div className="md:hidden">
+          <label htmlFor="mobile-stream-server" className="sr-only">
+            Choose a playback server
+          </label>
+          <div className="relative">
+            <select
+              id="mobile-stream-server"
+              value={currentServer.id}
+              onChange={(event) => {
+                const index = SERVERS.findIndex((server) => server.id === event.target.value)
+                if (index >= 0) handleServerChange(index)
+              }}
+              className="min-h-12 w-full appearance-none rounded-lg border border-white/15 bg-zinc-900 px-3 pr-11 text-sm font-medium text-white outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/30"
             >
-              <span className="flex items-center gap-1.5">
-                {s.name}
-                <span
-                  className="flex items-center gap-0.5"
-                  aria-label={`Languages: ${s.languages
-                    .map((lang) => languageName(lang))
-                    .join(' and ')}`}
-                >
+              {SERVERS.map((server) =>
+                isAvailable(server) ? (
+                  <option key={server.id} value={server.id}>
+                    {server.name} — {server.languages.map(languageName).join(' + ')}
+                  </option>
+                ) : null
+              )}
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          </div>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Available playback servers"
+          className="hidden grid-cols-2 gap-2 md:grid md:grid-cols-3 md:gap-3 lg:grid-cols-6"
+        >
+          {SERVERS.map((s, i) => {
+            if (!isAvailable(s)) return null
+            const selected = serverIndex === i
+
+            return (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${s.name}. ${s.note}${selected ? '. Selected' : ''}`}
+                onClick={() => handleServerChange(i)}
+                className={`flex min-h-[82px] w-full min-w-0 flex-col items-start justify-center rounded-lg border px-3 py-2.5 text-left transition-[color,background-color,border-color,transform] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[90px] sm:px-3.5 ${
+                  selected
+                    ? 'border-primary/80 bg-primary/[0.12] shadow-[inset_0_0_0_1px_hsla(var(--primary)/0.2)]'
+                    : 'border-white/10 bg-black/20 hover:border-white/25 hover:bg-white/[0.06]'
+                }`}
+              >
+                <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                  <span className={`truncate text-sm font-semibold ${selected ? 'text-primary' : 'text-white'}`}>
+                    {s.name}
+                  </span>
+                  {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />}
+                </span>
+                <span className="mt-1 w-full truncate text-[11px] leading-4 text-muted-foreground sm:text-xs">
+                  {s.note}
+                </span>
+                <span className="mt-2 flex flex-wrap items-center gap-1">
                   {s.languages.map((lang) => (
                     <span
                       key={lang}
                       title={`${languageName(lang)} audio`}
-                      className={`rounded px-1 py-0.5 text-[9px] font-bold ${
-                        serverIndex === i
-                          ? 'bg-black/15 text-black/70'
-                          : languageChip(lang)
-                      }`}
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold leading-none ${languageChip(lang)}`}
                     >
                       {languageLabel(lang)}
                     </span>
                   ))}
+                  {selected && (
+                    <span className="ml-auto text-[9px] font-semibold uppercase tracking-wide text-primary">
+                      Selected
+                    </span>
+                  )}
                 </span>
-                {isMobile && s.mobileFriendly && (
-                  <span
-                    className={`rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
-                      serverIndex === i ? 'bg-black/20 text-black/70' : 'bg-emerald-400/15 text-emerald-300'
-                    }`}
-                  >
-                    Mobile
-                  </span>
-                )}
-              </span>
-            </motion.button>
-          )
-        })}
-      </div>
-
-      {/* Per-server banner */}
-      {currentServer.banner && (
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 px-4 py-2 bg-zinc-950/95 border border-orange-500/30 rounded-lg text-sm text-orange-200"
-        >
-          {currentServer.banner}
-        </motion.div>
-      )}
-
-      {frameLoaded && !error && (
-        <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
-          {isStreamMode
-            ? `Stream resolved from ${currentServer.name}${resolved?.provider ? ` via ${resolved.provider}` : ''}. Playback is handled in-app.`
-            : resolved?.provider
-              ? `Player loaded from ${resolved.provider}${resolved.server ? ` (${resolved.server})` : ''}.`
-              : `Provider page loaded. Playback availability and controls are managed by ${currentServer.name}.`}
-        </p>
-      )}
-
-      {/* Hindi TV notice */}
-      {type === 'tv' && serverIndex === 0 && (
-        <div className="flex items-center gap-2 px-4 py-2 bg-zinc-950/95 border border-blue-500/30 rounded-lg text-xs text-blue-200">
-          💡 Tip: Try AutoEmbed for Hindi TV shows
+              </button>
+            )
+          })}
         </div>
-      )}
+      </section>
 
       {/* Player */}
-      <div className="relative w-full aspect-video bg-zinc-950 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+      <div className="watch-party-video-frame relative w-full aspect-video bg-zinc-950 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
         {/* Loading State */}
         {loading && !error && (
           <div role="status" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 z-20">
@@ -434,26 +451,22 @@ export default function VideoPlayer({
               Try another server — content may not be indexed here.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
-              <motion.button
+              <button
                 type="button"
-                whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
                 onClick={handleRetry}
-                className="flex min-h-11 min-w-[44px] items-center justify-center gap-2 px-4 py-2 bg-white/10 rounded-lg text-sm hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex min-h-11 min-w-[44px] items-center justify-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm transition-[color,background-color,transform] hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <RefreshCw className="w-4 h-4" />
                 Retry
-              </motion.button>
-              <motion.button
+              </button>
+              <button
                 type="button"
-                whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
                 onClick={handleNextServer}
-                className="flex min-h-11 min-w-[44px] items-center justify-center gap-2 px-4 py-2 bg-primary text-black rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="flex min-h-11 min-w-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-black transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <Wifi className="w-4 h-4" />
                 Try Next Server
-              </motion.button>
+              </button>
               {externalUrl && (
                 <a
                   href={externalUrl}
@@ -477,6 +490,8 @@ export default function VideoPlayer({
             subtitleSrc={resolved?.subtitleSrc}
             subtitleLabel="Subtitles"
             subtitleLang={language}
+            onVideoElement={setVideoElement}
+            fullscreenTarget={watchPartyFullscreenTarget}
             onError={() => {
               setLoading(false)
               setError(true)
@@ -490,70 +505,38 @@ export default function VideoPlayer({
             className={`w-full h-full transition-opacity duration-500 ${
               loading || error ? 'opacity-0' : 'opacity-100'
             }`}
-            allowFullScreen
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen={!watchPartyPlayerId}
+            allow={watchPartyPlayerId ? 'autoplay; encrypted-media; picture-in-picture' : 'autoplay; encrypted-media; picture-in-picture; fullscreen'}
             referrerPolicy="origin"
             onLoad={() => {
               setLoading(false)
               setError(false)
-              setFrameLoaded(true)
             }}
             onError={() => {
               setLoading(false)
               setError(true)
-              setFrameLoaded(false)
             }}
           />
         ) : null}
-      </div>
-
-      {/* Info Bar */}
-      <div className="flex items-start gap-3 p-4 bg-white/5 rounded-xl border border-white/5">
-        <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-        <div className="space-y-1 text-xs text-muted-foreground">
-          <p>
-            Provider: <span className="text-primary font-medium">{currentServer.name}</span>
-            {' '}— {currentServer.note}
-          </p>
-          {isResolver && resolved?.provider && (
-            <p>
-              Source: <span className="text-primary">{resolved.provider}</span>
-              {resolved.server ? ` — ${resolved.server}` : ''}
-              {resolved.verified ? ' • verified reachable' : ' • auto-selected'}
-            </p>
-          )}
-          <p>
-            Languages:{' '}
-            {currentServer.languages
-              .map((lang) => languageName(lang))
-              .join(' + ')}
-          </p>
-          <p>
-            Provider availability can vary. A loaded provider page does not confirm that playback works.
-          </p>
-          {isMobile && (
-            <p className="text-amber-200/90">
-              {isAnime
-                ? 'On phones, Anime Hindi is the preferred Hindi-dub source. If it fails, try AutoEmbed.'
-                : 'On phones, AutoEmbed is usually the most reliable. If a server says it is unreachable, switch servers or open this server in a new tab.'}
-            </p>
-          )}
-          {externalUrl && (
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex text-primary underline-offset-4 hover:underline"
-            >
-              Open {currentServer.name} in a new tab
-            </a>
-          )}
-          {isLocalhost && (
-            <p className="text-amber-200 font-medium">
-              ⚠️ Running on localhost - Some servers may show CORS errors in console. This is normal and will work on deployed site (Vercel/Netlify).
-            </p>
-          )}
-        </div>
+        {watchPartyPlayerId && watchPartyFullscreenTarget && (
+          <button
+            type="button"
+            aria-label="Watch fullscreen with room chat"
+            title="Watch fullscreen with room chat"
+            onClick={() => {
+              const target = watchPartyFullscreenTarget.current
+              if (!target) return
+              if (document.fullscreenElement === target) {
+                void document.exitFullscreen().catch(() => undefined)
+              } else {
+                void target.requestFullscreen().catch(() => undefined)
+              }
+            }}
+            className="watch-party-enter-fullscreen absolute right-3 top-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-black/70 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/90 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Maximize className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </div>
   )
