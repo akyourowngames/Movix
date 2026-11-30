@@ -2,18 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion } from 'framer-motion'
-import { AlertCircle, Bookmark, Film, LogOut, Search, Settings2, UserRound } from 'lucide-react'
+import { AlertCircle, Bookmark, Film, LogOut, MessageSquare, Search, Settings2, UserRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
+import NavbarSearch from '@/components/NavbarSearch'
 import { useAuth } from '@/components/AuthProvider'
 import { useLanguage } from '@/components/LanguageProvider'
 import LanguageToggle from '@/components/LanguageToggle'
 
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false)
-    const [searchFocused, setSearchFocused] = useState(false)
-    const [searchQuery, setSearchQuery] = useState('')
     const [menuOpen, setMenuOpen] = useState(false)
     const [signOutError, setSignOutError] = useState(false)
     const [signingOut, setSigningOut] = useState(false)
@@ -42,25 +41,6 @@ export default function Navbar() {
         document.addEventListener('mousedown', handleClick)
         return () => document.removeEventListener('mousedown', handleClick)
     }, [menuOpen])
-
-    const handleSearch = (e: React.FormEvent) => {
-        e.preventDefault()
-        if (searchQuery.trim()) {
-            router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`)
-            setSearchQuery('')
-            setSearchFocused(false)
-        }
-    }
-
-    const handleSearchIconClick = () => {
-        if (searchQuery.trim()) {
-            router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`)
-            setSearchQuery('')
-            setSearchFocused(false)
-        } else {
-            setSearchFocused(true)
-        }
-    }
 
     const handleSignOut = async () => {
         if (signingOut) return
@@ -107,6 +87,10 @@ export default function Navbar() {
                             {l('Movies', 'फिल्में')}
                             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
                         </Link>
+                        <Link href="/sports" className="text-white/70 hover:text-white transition-colors relative group">
+                            {l('Sports', 'खेल')}
+                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
+                        </Link>
                         <Link href="/search" className="text-white/70 hover:text-white transition-colors relative group">
                             {l('Search', 'खोज')}
                             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
@@ -120,33 +104,7 @@ export default function Navbar() {
 
                 {/* Right Section */}
                 <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:gap-5">
-                    <div className="relative hidden sm:flex items-center">
-                        <motion.div
-                            initial={false}
-                            animate={{ width: searchFocused ? 260 : 44 }}
-                            className="flex h-11 items-center overflow-hidden rounded-full border border-white/10 bg-white/[0.04]"
-                        >
-                            <button
-                                type="button"
-                                onClick={handleSearchIconClick}
-                                className="ml-1 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                aria-label={l('Search', 'खोज')}
-                            >
-                                <Search className="w-4 h-4 text-white/50 hover:text-white transition-colors" />
-                            </button>
-                            <form onSubmit={handleSearch} className="flex-1">
-                                <input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder={l('Search movies...', 'फिल्में खोजें...')}
-                                    className="w-full bg-transparent border-none px-3 py-2 text-sm text-white outline-none placeholder:text-muted-foreground"
-                                    onFocus={() => setSearchFocused(true)}
-                                    onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
-                                />
-                            </form>
-                        </motion.div>
-                    </div>
+                    <NavbarSearch />
 
                     <Link
                         href="/search"
@@ -178,14 +136,9 @@ export default function Navbar() {
                                 </Avatar>
                             </button>
 
-                            <AnimatePresence>
-                                {menuOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                                        transition={{ duration: 0.15 }}
-                                        className="absolute right-0 top-12 w-60 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-2 shadow-2xl backdrop-blur-xl"
+                            {menuOpen && (
+                                    <div
+                                        className="absolute right-0 top-12 w-60 animate-[soft-rise-in_150ms_ease-out] overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-2 shadow-2xl backdrop-blur-xl"
                                     >
                                         <div className="border-b border-white/5 px-3 py-2.5">
                                             <p className="truncate text-sm font-semibold">{displayName}</p>
@@ -207,6 +160,13 @@ export default function Navbar() {
                                             <Settings2 className="h-4 w-4" />
                                             {l('Account settings', 'अकाउंट सेटिंग्स')}
                                         </Link>
+                                        <FeedbackTrigger
+                                            onClick={() => setMenuOpen(false)}
+                                            className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/75 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        >
+                                            <MessageSquare className="h-4 w-4" />
+                                            {l('Give feedback', 'फीडबैक दें')}
+                                        </FeedbackTrigger>
                                         <button
                                             type="button"
                                             onClick={handleSignOut}
@@ -224,9 +184,8 @@ export default function Navbar() {
                                                 {l('Could not sign out. Please try again.', 'साइन आउट नहीं हो सका। फिर कोशिश करें।')}
                                             </p>
                                         )}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                                    </div>
+                            )}
                         </div>
                     ) : (
                         <Link

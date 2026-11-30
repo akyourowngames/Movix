@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Playfair_Display, DM_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
@@ -7,6 +7,10 @@ import ChromeGate from '@/components/ChromeGate'
 import AnalyticsTracker from '@/components/AnalyticsTracker'
 import { AuthProvider } from '@/components/AuthProvider'
 import { LanguageProvider } from '@/components/LanguageProvider'
+import { ToastProvider } from '@/components/ui/toast'
+import { FeedbackProvider } from '@/components/feedback/FeedbackProvider'
+import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
+import WhatsNewDialog from '@/components/WhatsNewDialog'
 import {
   AUTHOR,
   SITE_DESCRIPTION,
@@ -17,16 +21,18 @@ import {
   siteJsonLd,
 } from '@/lib/site'
 
-const playfair = Playfair_Display({
-  subsets: ['latin'],
+const playfair = localFont({
+  src: '../fonts/playfair-display-400.woff2',
   variable: '--font-playfair',
-  weight: ['400', '600', '700', '900']
+  weight: '400 900',
+  display: 'swap',
 })
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
+const dmSans = localFont({
+  src: '../fonts/dm-sans-400.woff2',
   variable: '--font-dm-sans',
-  weight: ['400', '500', '700']
+  weight: '400 700',
+  display: 'swap',
 })
 
 const defaultTitle = `${SITE_NAME} — Premium Movies, Web Series & K-Dramas`
@@ -109,14 +115,24 @@ export default function RootLayout({
       <body className={`${playfair.variable} ${dmSans.variable} font-sans antialiased bg-background text-foreground min-h-screen selection:bg-primary/30 selection:text-white`}>
         <LanguageProvider>
           <AuthProvider>
-            <ChromeGate>
-              <Navbar />
-            </ChromeGate>
-            {children}
-            <ChromeGate>
-              <Footer />
-            </ChromeGate>
-            <AnalyticsTracker />
+            <ToastProvider>
+              <FeedbackProvider>
+                <ChromeGate>
+                  <Navbar />
+                </ChromeGate>
+                {children}
+                <ChromeGate>
+                  <Footer />
+                </ChromeGate>
+                <ChromeGate>
+                  <FeedbackLauncher />
+                </ChromeGate>
+                <ChromeGate>
+                  <WhatsNewDialog />
+                </ChromeGate>
+                <AnalyticsTracker />
+              </FeedbackProvider>
+            </ToastProvider>
           </AuthProvider>
         </LanguageProvider>
       </body>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Film, Github } from 'lucide-react'
+import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
 import { useLanguage } from '@/components/LanguageProvider'
 
 const CATEGORIES = [
@@ -44,9 +45,15 @@ export default function Footer() {
             <ul className="space-y-2 text-sm">
               <li><Link href="/" className="text-muted-foreground hover:text-primary transition-colors">{l('Home', 'होम')}</Link></li>
               <li><Link href="/browse" className="text-muted-foreground hover:text-primary transition-colors">{l('Browse Titles', 'टाइटल ब्राउज़ करें')}</Link></li>
+              <li><Link href="/sports" className="text-muted-foreground hover:text-primary transition-colors">{l('Sports', 'खेल')}</Link></li>
               <li><Link href="/search" className="text-muted-foreground hover:text-primary transition-colors">{l('Search', 'खोज')}</Link></li>
               <li><Link href="/about" className="text-muted-foreground hover:text-primary transition-colors">{l('About', 'परिचय')}</Link></li>
               <li><Link href="/profile" className="text-muted-foreground hover:text-primary transition-colors">{l('My Profile', 'मेरा प्रोफ़ाइल')}</Link></li>
+              <li>
+                <FeedbackTrigger className="text-muted-foreground hover:text-primary transition-colors">
+                  {l('Feedback', 'फीडबैक')}
+                </FeedbackTrigger>
+              </li>
             </ul>
           </div>
 

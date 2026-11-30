@@ -251,6 +251,53 @@ export type Database = {
           },
         ]
       }
+      feedback: {
+        Row: {
+          categories: string[]
+          contact_email: string | null
+          created_at: string
+          guest_fingerprint: string | null
+          id: number
+          loves: string | null
+          page_path: string | null
+          rating: number
+          user_id: string | null
+          wants_next: string | null
+        }
+        Insert: {
+          categories?: string[]
+          contact_email?: string | null
+          created_at?: string
+          guest_fingerprint?: string | null
+          id?: number
+          loves?: string | null
+          page_path?: string | null
+          rating: number
+          user_id?: string | null
+          wants_next?: string | null
+        }
+        Update: {
+          categories?: string[]
+          contact_email?: string | null
+          created_at?: string
+          guest_fingerprint?: string | null
+          id?: number
+          loves?: string | null
+          page_path?: string | null
+          rating?: number
+          user_id?: string | null
+          wants_next?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hosts: {
         Row: {
           dmca_velocity: number
@@ -380,13 +427,265 @@ export type Database = {
           },
         ]
       }
+      watch_party_rooms: {
+        Row: {
+          backdrop_path: string | null
+          capacity: number
+          closed_at: string | null
+          created_at: string
+          episode: number | null
+          expires_at: string
+          host_id: string
+          id: string
+          media_type: string
+          season: number | null
+          status: string
+          title: string
+          tmdb_id: number
+        }
+        Insert: {
+          backdrop_path?: string | null
+          capacity?: number
+          closed_at?: string | null
+          created_at?: string
+          episode?: number | null
+          expires_at: string
+          host_id: string
+          id?: string
+          media_type: string
+          season?: number | null
+          status?: string
+          title: string
+          tmdb_id: number
+        }
+        Update: {
+          backdrop_path?: string | null
+          capacity?: number
+          closed_at?: string | null
+          created_at?: string
+          episode?: number | null
+          expires_at?: string
+          host_id?: string
+          id?: string
+          media_type?: string
+          season?: number | null
+          status?: string
+          title?: string
+          tmdb_id?: number
+        }
+        Relationships: []
+      }
+      watch_party_members: {
+        Row: {
+          display_name: string
+          joined_at: string
+          last_seen_at: string
+          role: string
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          display_name: string
+          joined_at?: string
+          last_seen_at?: string
+          role?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          display_name?: string
+          joined_at?: string
+          last_seen_at?: string
+          role?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      watch_party_messages: {
+        Row: {
+          author_name: string
+          body: string
+          created_at: string
+          id: number
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          author_name: string
+          body: string
+          created_at?: string
+          id?: number
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          author_name?: string
+          body?: string
+          created_at?: string
+          id?: number
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      watch_party_comments: {
+        Row: {
+          author_name: string
+          body: string
+          created_at: string
+          id: number
+          position_seconds: number
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          author_name: string
+          body: string
+          created_at?: string
+          id?: number
+          position_seconds: number
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          author_name?: string
+          body?: string
+          created_at?: string
+          id?: number
+          position_seconds?: number
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      watch_party_playback: {
+        Row: {
+          is_playing: boolean
+          position_seconds: number
+          room_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          is_playing?: boolean
+          position_seconds?: number
+          room_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          is_playing?: boolean
+          position_seconds?: number
+          room_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      watch_party_create_room: {
+        Args: {
+          p_invite_token_hash: string
+          p_tmdb_id: number
+          p_media_type: string
+          p_title: string
+          p_backdrop_path?: string | null
+          p_season?: number | null
+          p_episode?: number | null
+          p_capacity?: number
+          p_ttl_minutes?: number
+        }
+        Returns: Json
+      }
+      watch_party_resolve_invite: {
+        Args: {
+          p_room_id: string
+          p_invite_token_hash: string
+        }
+        Returns: Json
+      }
+      watch_party_join_room: {
+        Args: {
+          p_room_id: string
+          p_invite_token_hash: string
+          p_display_name?: string | null
+        }
+        Returns: Json
+      }
+      watch_party_send_message: {
+        Args: {
+          p_room_id: string
+          p_body: string
+        }
+        Returns: Json
+      }
+      watch_party_add_comment: {
+        Args: {
+          p_room_id: string
+          p_body: string
+          p_position_seconds: number
+        }
+        Returns: Json
+      }
+      watch_party_list_comments: {
+        Args: {
+          p_room_id: string
+          p_max_position_seconds?: number | null
+        }
+        Returns: Json
+      }
+      watch_party_update_playback: {
+        Args: {
+          p_room_id: string
+          p_position_seconds: number
+          p_is_playing: boolean
+        }
+        Returns: Json
+      }
+      watch_party_touch_member: {
+        Args: {
+          p_room_id: string
+        }
+        Returns: Json
+      }
+      watch_party_close_room: {
+        Args: {
+          p_room_id: string
+        }
+        Returns: Json
+      }
+      watch_party_leave_room: {
+        Args: {
+          p_room_id: string
+        }
+        Returns: Json
+      }
+      watch_party_is_member: {
+        Args: {
+          p_room_id: string
+        }
+        Returns: boolean
+      }
+      watch_party_is_host: {
+        Args: {
+          p_room_id: string
+        }
+        Returns: boolean
+      }
       analytics_overview: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      feedback_list: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+        }
         Returns: Json
       }
       downloads_due_for_check: {

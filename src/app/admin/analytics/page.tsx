@@ -15,13 +15,21 @@ export const dynamic = 'force-dynamic'
 const Shell = ({ children }: { children: React.ReactNode }) => (
   <main className="min-h-screen bg-background pb-24 pt-28">
     <div className="page-shell max-w-6xl">
-      <Link
-        href="/"
-        className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-white"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to CineHindi
-      </Link>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to CineHindi
+        </Link>
+        <Link
+          href="/admin/feedback"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-white"
+        >
+          Feedback inbox
+        </Link>
+      </div>
       {children}
     </div>
   </main>
