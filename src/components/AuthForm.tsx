@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Eye,
@@ -253,14 +252,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
             <AuthMobileIntro mode={mode} />
 
             <div className="my-auto w-full py-6 lg:my-0 lg:py-0">
-              <div className="mb-3 hidden items-center justify-between px-1 lg:flex">
-                <Link
-                  href="/"
-                  className="inline-flex min-h-11 items-center gap-2 text-sm text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Back to browsing
-                </Link>
+              <div className="mb-3 hidden items-center justify-end px-1 lg:flex">
                 <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-white/30">
                   <ShieldCheck className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
                   Secure access

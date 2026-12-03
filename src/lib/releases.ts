@@ -8,6 +8,29 @@ export interface ReleaseNote {
 /** Newest first. Bump the id of the first entry on every deploy. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2026-12-03-signin',
+    date: '2026-12-03',
+    title: { en: "What's new", hi: 'नया क्या है' },
+    items: [
+      {
+        en: 'CineHindi is now members-only — sign in once and the doors stay open on every visit.',
+        hi: 'CineHindi अब मेंबर्स-ओनली है — एक बार साइन इन करें और हर विज़िट पर एंट्री बनी रहेगी।',
+      },
+      {
+        en: 'Why? A real account helps us count real movie lovers (not bots), so we know exactly how many people we are building for.',
+        hi: 'क्यों? असली अकाउंट से हमें पता चलता है कि कितने असली सिनेमा-प्रेमी हमारे साथ हैं (बॉट्स नहीं) — और हम आपके लिए बेहतर बना सकते हैं।',
+      },
+      {
+        en: 'It also makes your experience better — watchlist, history and resume points follow you on every device, every time.',
+        hi: 'इससे आपका अनुभव भी बेहतर होता है — वॉचलिस्ट, हिस्ट्री और रिज़्यूम पॉइंट हर डिवाइस पर आपके साथ रहते हैं।',
+      },
+      {
+        en: 'It takes seconds with email or Google, and your data stays private — always.',
+        hi: 'ईमेल या Google से कुछ ही सेकंड में साइन इन करें — आपका डेटा हमेशा निजी रहेगा।',
+      },
+    ],
+  },
+  {
     id: '2026-11-30-feedback',
     date: '2026-11-30',
     title: { en: "What's new", hi: 'नया क्या है' },
