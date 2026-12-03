@@ -49,6 +49,7 @@ export default function Footer() {
               <li><Link href="/search" className="text-muted-foreground hover:text-primary transition-colors">{l('Search', 'खोज')}</Link></li>
               <li><Link href="/about" className="text-muted-foreground hover:text-primary transition-colors">{l('About', 'परिचय')}</Link></li>
               <li><Link href="/profile" className="text-muted-foreground hover:text-primary transition-colors">{l('My Profile', 'मेरा प्रोफ़ाइल')}</Link></li>
+              <li><Link href="/leaderboard" className="text-muted-foreground hover:text-primary transition-colors">{l('Leaderboard', 'लीडरबोर्ड')}</Link></li>
               <li><Link href="/roadmap" className="text-muted-foreground hover:text-primary transition-colors">{l('Roadmap', 'रोडमैप')}</Link></li>
               <li><Link href="/privacy" className="text-muted-foreground hover:text-primary transition-colors">{l('Privacy', 'गोपनीयता')}</Link></li>
               <li>

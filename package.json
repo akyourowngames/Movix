@@ -28,7 +28,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/watch-party.test.ts",
+    "test": "node --test tests/watch-party.test.ts tests/gamification.test.ts",
     "sports:ingest": "node src/scrapers/sports-agg.mjs"
   },
   "dependencies": {

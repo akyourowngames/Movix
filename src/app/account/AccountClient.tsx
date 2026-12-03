@@ -109,6 +109,11 @@ export default function AccountClient() {
   const [nameMessage, setNameMessage] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
 
+  const [leaderboardOptIn, setLeaderboardOptIn] = useState(true)
+  const [leaderboardBusy, setLeaderboardBusy] = useState(false)
+  const [leaderboardMessage, setLeaderboardMessage] = useState<string | null>(null)
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null)
+
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [avatarMessage, setAvatarMessage] = useState<string | null>(null)
@@ -145,6 +150,10 @@ export default function AccountClient() {
   useEffect(() => {
     setDisplayName(profile?.display_name ?? '')
   }, [profile?.display_name])
+
+  useEffect(() => {
+    setLeaderboardOptIn(profile?.leaderboard_opt_in ?? true)
+  }, [profile?.leaderboard_opt_in])
 
   if (loading || !user) {
     return (
@@ -247,6 +256,37 @@ export default function AccountClient() {
       setNameError(error instanceof Error ? error.message : 'Could not save your display name.')
     } finally {
       setNameSaving(false)
+    }
+  }
+
+  const handleLeaderboardToggle = async (next: boolean) => {
+    const previous = leaderboardOptIn
+    setLeaderboardOptIn(next)
+    setLeaderboardBusy(true)
+    setLeaderboardError(null)
+    setLeaderboardMessage(null)
+    try {
+      const supabase = await initializeSupabase()
+      if (!supabase) throw new Error('Accounts are not configured on this deployment.')
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({ leaderboard_opt_in: next })
+        .eq('id', user.id)
+
+      if (error) throw new Error('Could not update your leaderboard setting.')
+
+      await refreshProfile()
+      setLeaderboardMessage(
+        next ? 'You are visible on the leaderboard.' : 'You are hidden from the leaderboard.'
+      )
+    } catch (error) {
+      setLeaderboardOptIn(previous)
+      setLeaderboardError(
+        error instanceof Error ? error.message : 'Could not update your leaderboard setting.'
+      )
+    } finally {
+      setLeaderboardBusy(false)
     }
   }
 
@@ -574,6 +614,27 @@ export default function AccountClient() {
                 <Notice kind="success">{nameMessage}</Notice>
               )}
             </form>
+          </Panel>
+
+          <Panel
+            id="leaderboard-section"
+            title="Leaderboard"
+            description="Show your name, level and streak on the public leaderboard. Opting out keeps your XP and badges but hides you from the rankings."
+          >
+            <div className="space-y-3">
+              <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
+                <input
+                  type="checkbox"
+                  checked={leaderboardOptIn}
+                  disabled={leaderboardBusy}
+                  onChange={(event) => void handleLeaderboardToggle(event.target.checked)}
+                  className="h-4 w-4 accent-[hsl(var(--primary))]"
+                />
+                <span className="text-sm text-white/85">Appear on the leaderboard</span>
+              </label>
+              {leaderboardError && <Notice kind="error">{leaderboardError}</Notice>}
+              {leaderboardMessage && <Notice kind="success">{leaderboardMessage}</Notice>}
+            </div>
           </Panel>
 
           <Panel

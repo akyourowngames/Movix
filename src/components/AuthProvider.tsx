@@ -20,6 +20,7 @@ export interface UserProfile {
   display_name: string | null
   avatar_url: string | null
   created_at: string
+  leaderboard_opt_in?: boolean
 }
 
 interface AuthResult {
@@ -104,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, display_name, avatar_url, created_at')
+      .select('id, display_name, avatar_url, created_at, leaderboard_opt_in')
       .eq('id', userId)
       .maybeSingle()
 
@@ -129,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: created, error: createError } = await supabase
       .from('profiles')
       .upsert({ id: userId, display_name: fallbackName })
-      .select('id, display_name, avatar_url, created_at')
+      .select('id, display_name, avatar_url, created_at, leaderboard_opt_in')
       .maybeSingle()
 
     if (createError || !created) {

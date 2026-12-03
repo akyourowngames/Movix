@@ -9,6 +9,10 @@ import { useLocalProfile, type HistoryItem, type LikeItem } from '@/hooks/useLoc
 import { fetchLibrary, type CloudLibrary } from '@/lib/cloud'
 import { getImageUrl } from '@/lib/catalog'
 import { GENRE_NAMES } from '@/lib/genres'
+import { useGamification } from '@/hooks/useGamification'
+import { LevelCard } from '@/components/gamification/LevelCard'
+import { StreakCard } from '@/components/gamification/StreakCard'
+import { AchievementGrid } from '@/components/gamification/AchievementGrid'
 
 type MediaKind = 'movie' | 'tv'
 
@@ -314,6 +318,8 @@ export default function ProfilePage() {
     { icon: Sparkles, value: topGenre, label: 'Top genre', hindi: 'पसंदीदा शैली' },
   ]
 
+  const gamification = useGamification(user?.id)
+
   const loadingData = authLoading || (userId ? (syncing || loadingLibrary) && !library : !ready)
 
   const displayName = account?.display_name || user?.email?.split('@')[0] || 'Guest'
@@ -444,6 +450,56 @@ export default function ProfilePage() {
             )
           })}
         </div>
+
+        {/* Progression */}
+        <section aria-label="Your progression" className="mb-12">
+          {user ? (
+            gamification.data ? (
+              <div className="grid gap-4 md:grid-cols-3 md:gap-6">
+                <div className="md:col-span-2">
+                  <LevelCard profile={gamification.data} />
+                </div>
+                <StreakCard profile={gamification.data} />
+                <div className="md:col-span-3">
+                  <AchievementGrid achievements={gamification.data.achievements} />
+                </div>
+              </div>
+            ) : gamification.error && !gamification.loading ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-card p-5 text-sm text-muted-foreground"
+              >
+                <span>Progression could not load right now.</span>
+                <button
+                  type="button"
+                  onClick={() => void gamification.refresh()}
+                  className="min-h-11 rounded-full border border-white/15 px-4 font-medium text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-3 md:gap-6">
+                <div className="h-48 rounded-2xl skeleton-surface md:col-span-2" />
+                <div className="h-48 rounded-2xl skeleton-surface" />
+              </div>
+            )
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-card p-6">
+              <p className="font-display text-lg font-semibold">Earn XP and keep a streak</p>
+              <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+                Sign in to earn 1 XP for every 2 minutes watched, unlock badges and appear on the
+                leaderboard.
+              </p>
+              <Link
+                href="/login?next=/profile"
+                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+              >
+                Sign in
+              </Link>
+            </div>
+          )}
+        </section>
 
         {/* Tabs */}
         <div

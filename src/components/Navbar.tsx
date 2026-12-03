@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Bookmark, Film, ListChecks, LogOut, MessageSquare, Search, Settings2, UserRound } from 'lucide-react'
+import { AlertCircle, Bookmark, Film, ListChecks, LogOut, MessageSquare, Search, Settings2, Trophy, UserRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
@@ -95,6 +95,10 @@ export default function Navbar() {
                             {l('Search', 'खोज')}
                             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
                         </Link>
+                        <Link href="/leaderboard" className="text-white/70 hover:text-white transition-colors relative group">
+                            {l('Leaderboard', 'लीडरबोर्ड')}
+                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
+                        </Link>
                         <Link href="/profile" className="text-white/70 hover:text-white transition-colors relative group">
                             {l('My List', 'मेरी लिस्ट')}
                             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
@@ -151,6 +155,14 @@ export default function Navbar() {
                                         >
                                             <UserRound className="h-4 w-4" />
                                             {l('My profile', 'मेरा प्रोफ़ाइल')}
+                                        </Link>
+                                        <Link
+                                            href="/leaderboard"
+                                            onClick={() => setMenuOpen(false)}
+                                            className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+                                        >
+                                            <Trophy className="h-4 w-4" />
+                                            {l('Leaderboard', 'लीडरबोर्ड')}
                                         </Link>
                                         <Link
                                             href="/account"

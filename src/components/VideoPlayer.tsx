@@ -1,9 +1,12 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { Check, ChevronDown, Maximize, RefreshCw, Wifi, WifiOff } from 'lucide-react'
 import { recordPlayback } from '@/lib/profileActions'
+import { useAuth } from '@/components/AuthProvider'
+import { useWatchSession, type WatchSessionTarget } from '@/hooks/useWatchSession'
+import { XpToast } from '@/components/gamification/XpToast'
 import {
   createEmbedWatchPartyPlayer,
   createMediaElementWatchPartyPlayer,
@@ -180,6 +183,7 @@ export default function VideoPlayer({
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null)
   const mobileDefaultApplied = useRef(false)
   const { language } = useLanguage()
+  const { user } = useAuth()
 
   const currentServer = SERVERS[serverIndex]
   const isResolver = currentServer.kind === 'resolver'
@@ -281,6 +285,28 @@ export default function VideoPlayer({
   const streamSrc = isResolver && resolved && resolved.mode !== 'iframe' ? resolved.src : null
   const streamMode = resolved?.mode === 'file' ? 'file' : 'hls'
   const externalUrl = isResolver ? resolved?.src || '' : getEmbedUrl()
+
+  const watchTarget = useMemo<WatchSessionTarget | null>(() => {
+    const numericId = Number(tmdbId)
+    if (!Number.isFinite(numericId) || numericId <= 0) return null
+    const shared = {
+      mediaType: type,
+      tmdbId: numericId,
+      season: type === 'tv' ? season : null,
+      episode: type === 'tv' ? episode : null,
+      title: title ?? null,
+      server: currentServer.id,
+    }
+    if (streamSrc) return { ...shared, verification: 'hls' }
+    if (iframeSrc) return { ...shared, verification: 'iframe_presence' }
+    return null
+  }, [streamSrc, iframeSrc, type, tmdbId, season, episode, title, currentServer.id])
+
+  const { lastBeat } = useWatchSession({
+    video: videoElement,
+    target: watchTarget,
+    enabled: Boolean(user) && !watchPartyPlayerId,
+  })
 
   // Expose a player adapter for watch party sync. HLS/file streams are fully
   // seekable; third-party iframes are honestly reported as 'embed'.
@@ -424,6 +450,7 @@ export default function VideoPlayer({
 
       {/* Player */}
       <div className="watch-party-video-frame relative w-full aspect-video bg-zinc-950 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+        <XpToast beat={lastBeat} />
         {/* Loading State */}
         {loading && !error && (
           <div role="status" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 z-20">

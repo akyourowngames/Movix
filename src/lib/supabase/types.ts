@@ -81,6 +81,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           id: string
+          leaderboard_opt_in: boolean
           updated_at: string
         }
         Insert: {
@@ -88,6 +89,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id: string
+          leaderboard_opt_in?: boolean
           updated_at?: string
         }
         Update: {
@@ -95,7 +97,437 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          leaderboard_opt_in?: boolean
           updated_at?: string
+        }
+        Relationships: []
+      }
+      achievements: {
+        Row: {
+          accent: string
+          badge_icon: string
+          category: string
+          description: string
+          description_hi: string
+          slug: string
+          sort_order: number
+          threshold: number
+          title: string
+          title_hi: string
+          xp_reward: number
+        }
+        Insert: {
+          accent?: string
+          badge_icon?: string
+          category: string
+          description: string
+          description_hi: string
+          slug: string
+          sort_order?: number
+          threshold: number
+          title: string
+          title_hi: string
+          xp_reward?: number
+        }
+        Update: {
+          accent?: string
+          badge_icon?: string
+          category?: string
+          description?: string
+          description_hi?: string
+          slug?: string
+          sort_order?: number
+          threshold?: number
+          title?: string
+          title_hi?: string
+          xp_reward?: number
+        }
+        Relationships: []
+      }
+      completed_titles: {
+        Row: {
+          first_completed_at: string
+          id: number
+          media_type: string
+          poster_path: string | null
+          title: string | null
+          tmdb_id: number
+          user_id: string
+        }
+        Insert: {
+          first_completed_at?: string
+          id?: number
+          media_type: string
+          poster_path?: string | null
+          title?: string | null
+          tmdb_id: number
+          user_id: string
+        }
+        Update: {
+          first_completed_at?: string
+          id?: number
+          media_type?: string
+          poster_path?: string | null
+          title?: string | null
+          tmdb_id?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      daily_watch: {
+        Row: {
+          credited_seconds: number
+          day: string
+          presence_credited_seconds: number
+          presence_xp_earned: number
+          user_id: string
+          xp_earned: number
+        }
+        Insert: {
+          credited_seconds?: number
+          day: string
+          presence_credited_seconds?: number
+          presence_xp_earned?: number
+          user_id: string
+          xp_earned?: number
+        }
+        Update: {
+          credited_seconds?: number
+          day?: string
+          presence_credited_seconds?: number
+          presence_xp_earned?: number
+          user_id?: string
+          xp_earned?: number
+        }
+        Relationships: []
+      }
+      gamification_config: {
+        Row: {
+          completion_ratio: number
+          daily_credit_cap_seconds: number
+          daily_xp_cap: number
+          heartbeat_min_gap_seconds: number
+          heartbeat_regression_tolerance: number
+          id: number
+          max_beat_credit_seconds: number
+          presence_daily_credit_cap: number
+          presence_daily_xp_cap: number
+          presence_max_beat_credit_seconds: number
+          presence_session_credit_cap: number
+          presence_xp_seconds_per_point: number
+          session_idle_seconds: number
+          session_max_hours: number
+          session_ttl_hours: number
+          tv_episodes_for_title: number
+          updated_at: string
+          xp_seconds_per_point: number
+        }
+        Insert: {
+          completion_ratio?: number
+          daily_credit_cap_seconds?: number
+          daily_xp_cap?: number
+          heartbeat_min_gap_seconds?: number
+          heartbeat_regression_tolerance?: number
+          id?: number
+          max_beat_credit_seconds?: number
+          presence_daily_credit_cap?: number
+          presence_daily_xp_cap?: number
+          presence_max_beat_credit_seconds?: number
+          presence_session_credit_cap?: number
+          presence_xp_seconds_per_point?: number
+          session_idle_seconds?: number
+          session_max_hours?: number
+          session_ttl_hours?: number
+          tv_episodes_for_title?: number
+          updated_at?: string
+          xp_seconds_per_point?: number
+        }
+        Update: {
+          completion_ratio?: number
+          daily_credit_cap_seconds?: number
+          daily_xp_cap?: number
+          heartbeat_min_gap_seconds?: number
+          heartbeat_regression_tolerance?: number
+          id?: number
+          max_beat_credit_seconds?: number
+          presence_daily_credit_cap?: number
+          presence_daily_xp_cap?: number
+          presence_max_beat_credit_seconds?: number
+          presence_session_credit_cap?: number
+          presence_xp_seconds_per_point?: number
+          session_idle_seconds?: number
+          session_max_hours?: number
+          session_ttl_hours?: number
+          tv_episodes_for_title?: number
+          updated_at?: string
+          xp_seconds_per_point?: number
+        }
+        Relationships: []
+      }
+      plan_grant_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          days: number | null
+          id: number
+          note: string | null
+          plan_id: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          days?: number | null
+          id?: number
+          note?: string | null
+          plan_id: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          days?: number | null
+          id?: number
+          note?: string | null
+          plan_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      plans: {
+        Row: {
+          annual_price_inr: number
+          duration_days: number
+          features: Json
+          id: string
+          is_active: boolean
+          name: string
+          name_hi: string
+          price_inr: number
+          sort_order: number
+          tagline: string
+          tagline_hi: string
+        }
+        Insert: {
+          annual_price_inr?: number
+          duration_days?: number
+          features?: Json
+          id: string
+          is_active?: boolean
+          name: string
+          name_hi: string
+          price_inr: number
+          sort_order?: number
+          tagline: string
+          tagline_hi: string
+        }
+        Update: {
+          annual_price_inr?: number
+          duration_days?: number
+          features?: Json
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_hi?: string
+          price_inr?: number
+          sort_order?: number
+          tagline?: string
+          tagline_hi?: string
+        }
+        Relationships: []
+      }
+      user_plans: {
+        Row: {
+          expires_at: string
+          granted_at: string
+          granted_by: string | null
+          note: string | null
+          plan_id: string
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          expires_at: string
+          granted_at?: string
+          granted_by?: string | null
+          note?: string | null
+          plan_id: string
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          granted_at?: string
+          granted_by?: string | null
+          note?: string | null
+          plan_id?: string
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      title_progress: {
+        Row: {
+          completed_at: string | null
+          episode: number
+          media_type: string
+          runtime_seconds: number
+          season: number
+          tmdb_id: number
+          updated_at: string
+          user_id: string
+          watched_seconds: number
+        }
+        Insert: {
+          completed_at?: string | null
+          episode?: number
+          media_type: string
+          runtime_seconds: number
+          season?: number
+          tmdb_id: number
+          updated_at?: string
+          user_id: string
+          watched_seconds?: number
+        }
+        Update: {
+          completed_at?: string | null
+          episode?: number
+          media_type?: string
+          runtime_seconds?: number
+          season?: number
+          tmdb_id?: number
+          updated_at?: string
+          user_id?: string
+          watched_seconds?: number
+        }
+        Relationships: []
+      }
+      user_achievements: {
+        Row: {
+          achievement_slug: string
+          unlocked_at: string
+          user_id: string
+        }
+        Insert: {
+          achievement_slug: string
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          achievement_slug?: string
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_stats: {
+        Row: {
+          current_streak: number
+          last_watch_date: string | null
+          last_xp_at: string | null
+          longest_streak: number
+          total_credited_seconds: number
+          updated_at: string
+          user_id: string
+          xp: number
+        }
+        Insert: {
+          current_streak?: number
+          last_watch_date?: string | null
+          last_xp_at?: string | null
+          longest_streak?: number
+          total_credited_seconds?: number
+          updated_at?: string
+          user_id: string
+          xp?: number
+        }
+        Update: {
+          current_streak?: number
+          last_watch_date?: string | null
+          last_xp_at?: string | null
+          longest_streak?: number
+          total_credited_seconds?: number
+          updated_at?: string
+          user_id?: string
+          xp?: number
+        }
+        Relationships: []
+      }
+      watch_sessions: {
+        Row: {
+          credited_seconds: number
+          end_reason: string | null
+          ended_at: string | null
+          episode: number | null
+          expires_at: string
+          id: string
+          ip_hash: string | null
+          last_heartbeat_at: string
+          last_position_seconds: number
+          media_type: string
+          poster_path: string | null
+          runtime_seconds: number
+          runtime_source: string
+          season: number | null
+          server: string | null
+          started_at: string
+          title: string | null
+          tmdb_id: number
+          user_id: string
+          verification: string
+          xp_awarded: number
+        }
+        Insert: {
+          credited_seconds?: number
+          end_reason?: string | null
+          ended_at?: string | null
+          episode?: number | null
+          expires_at?: string
+          id?: string
+          ip_hash?: string | null
+          last_heartbeat_at?: string
+          last_position_seconds?: number
+          media_type: string
+          poster_path?: string | null
+          runtime_seconds: number
+          runtime_source?: string
+          season?: number | null
+          server?: string | null
+          started_at?: string
+          title?: string | null
+          tmdb_id: number
+          user_id: string
+          verification?: string
+          xp_awarded?: number
+        }
+        Update: {
+          credited_seconds?: number
+          end_reason?: string | null
+          ended_at?: string | null
+          episode?: number | null
+          expires_at?: string
+          id?: string
+          ip_hash?: string | null
+          last_heartbeat_at?: string
+          last_position_seconds?: number
+          media_type?: string
+          poster_path?: string | null
+          runtime_seconds?: number
+          runtime_source?: string
+          season?: number | null
+          server?: string | null
+          started_at?: string
+          title?: string | null
+          tmdb_id?: number
+          user_id?: string
+          verification?: string
+          xp_awarded?: number
         }
         Relationships: []
       }
@@ -641,6 +1073,82 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_plan_catalog: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_plan_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_plan_users: {
+        Args: {
+          p_query?: string | null
+          p_limit?: number
+        }
+        Returns: Json
+      }
+      admin_plan_grant: {
+        Args: {
+          p_user_id: string
+          p_plan_id: string
+          p_days?: number | null
+          p_note?: string | null
+        }
+        Returns: Json
+      }
+      admin_plan_revoke: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      admin_plan_holders: {
+        Args: {
+          p_limit?: number
+        }
+        Returns: Json
+      }
+      gamification_start_session: {
+        Args: {
+          p_media_type: string
+          p_tmdb_id: number
+          p_season?: number | null
+          p_episode?: number | null
+          p_title?: string | null
+          p_poster_path?: string | null
+          p_server?: string | null
+          p_runtime_seconds?: number | null
+          p_verification?: string
+          p_ip_hash?: string | null
+        }
+        Returns: Json
+      }
+      gamification_heartbeat: {
+        Args: {
+          p_session_id: string
+          p_position_seconds?: number | null
+        }
+        Returns: Json
+      }
+      gamification_end_session: {
+        Args: {
+          p_session_id: string
+          p_reason?: string
+        }
+        Returns: Json
+      }
+      gamification_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      gamification_leaderboard: {
+        Args: {
+          p_scope?: string
+          p_limit?: number
+        }
+        Returns: Json
+      }
       watch_party_create_room: {
         Args: {
           p_invite_token_hash: string
