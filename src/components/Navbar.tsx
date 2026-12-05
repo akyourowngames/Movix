@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Bookmark, Film, ListChecks, LogOut, MessageSquare, Search, Settings2, Trophy, UserRound } from 'lucide-react'
+import { AlertCircle, Bookmark, Film, Flame, ListChecks, LogOut, MessageSquare, Search, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
@@ -10,10 +10,13 @@ import NavbarSearch from '@/components/NavbarSearch'
 import { useAuth } from '@/components/AuthProvider'
 import { useLanguage } from '@/components/LanguageProvider'
 import LanguageToggle from '@/components/LanguageToggle'
+import LeaderboardSheet from '@/components/gamification/LeaderboardSheet'
+import { useGamification } from '@/hooks/useGamification'
 
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false)
     const [menuOpen, setMenuOpen] = useState(false)
+    const [boardOpen, setBoardOpen] = useState(false)
     const [signOutError, setSignOutError] = useState(false)
     const [signingOut, setSigningOut] = useState(false)
     const menuRef = useRef<HTMLDivElement>(null)
@@ -21,6 +24,7 @@ export default function Navbar() {
     const { user, profile, loading, signOut } = useAuth()
     const { language } = useLanguage()
     const l = (en: string, hi: string) => (language === 'hi' ? hi : en)
+    const gamification = useGamification(user?.id)
 
     useEffect(() => {
         const handleScroll = () => {
@@ -120,6 +124,37 @@ export default function Navbar() {
 
                     <LanguageToggle />
 
+                    {user && (
+                        <div className="hidden items-center gap-2 sm:flex">
+                            <span
+                                title={l('Daily streak', 'डेली स्ट्रीक')}
+                                className="flex min-h-9 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 text-xs font-semibold tabular-nums text-white/80"
+                            >
+                                <Flame
+                                    aria-hidden="true"
+                                    className={`h-4 w-4 ${gamification.data?.watched_today ? 'text-primary' : 'text-white/40'}`}
+                                />
+                                {gamification.data?.current_streak ?? 0}
+                            </span>
+                            <span
+                                title="XP"
+                                className="flex min-h-9 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 text-xs font-semibold tabular-nums text-white/80"
+                            >
+                                <Zap aria-hidden="true" className="h-4 w-4 text-primary" />
+                                {(gamification.data?.xp ?? 0).toLocaleString('en-IN')}
+                            </span>
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => setBoardOpen(true)}
+                        aria-label={l('Leaderboard', 'लीडरबोर्ड')}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                        <Trophy aria-hidden="true" className="h-5 w-5" />
+                    </button>
+
                     <Link href="/profile" className="relative hidden min-h-11 min-w-11 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:flex" aria-label={l('My list', 'मेरी लिस्ट')}>
                         <Bookmark className="h-5 w-5" />
                     </Link>
@@ -156,14 +191,17 @@ export default function Navbar() {
                                             <UserRound className="h-4 w-4" />
                                             {l('My profile', 'मेरा प्रोफ़ाइल')}
                                         </Link>
-                                        <Link
-                                            href="/leaderboard"
-                                            onClick={() => setMenuOpen(false)}
-                                            className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setMenuOpen(false)
+                                                setBoardOpen(true)
+                                            }}
+                                            className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition-colors hover:bg-white/5 hover:text-white"
                                         >
                                             <Trophy className="h-4 w-4" />
                                             {l('Leaderboard', 'लीडरबोर्ड')}
-                                        </Link>
+                                        </button>
                                         <Link
                                             href="/account"
                                             onClick={() => setMenuOpen(false)}
@@ -219,6 +257,7 @@ export default function Navbar() {
                     )}
                 </div>
             </div>
+            <LeaderboardSheet open={boardOpen} onClose={() => setBoardOpen(false)} />
         </nav>
     )
 }

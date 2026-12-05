@@ -5,19 +5,15 @@ import type { Database } from './types'
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-/** Routes reachable without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = new Set([
-  '/login',
-  '/signup',
-  '/forgot-password',
-  '/reset-password',
-  '/privacy',
-])
+/** Routes that require a session. Everything else is public browsing. */
+const PROTECTED_PREFIXES = ['/profile', '/account', '/admin', '/watch-party', '/downloads']
 
 const AUTH_PATHS = new Set(['/login', '/signup'])
 
-const isPublicPath = (pathname: string) =>
-  PUBLIC_PATHS.has(pathname) || pathname.startsWith('/auth/')
+const isProtectedPath = (pathname: string) =>
+  PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
 
 const safeNext = (value: string | null) =>
   value && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
@@ -61,7 +57,7 @@ export async function updateSession(request: NextRequest) {
     return redirect
   }
 
-  if (!user && !isApi && !isPublicPath(pathname)) {
+  if (!user && !isApi && isProtectedPath(pathname)) {
     const target = request.nextUrl.clone()
     target.pathname = '/login'
     target.search = ''
