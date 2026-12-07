@@ -300,3 +300,9 @@
     padding-top: env(safe-area-inset-top);
   }
 }
+
+/* Keep the notched top edge and overscroll painted brand-dark. */
+html {
+  background-color: #0b0d0f;
+  overscroll-behavior-y: none;
+}

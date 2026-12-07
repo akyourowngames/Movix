@@ -123,7 +123,7 @@ export default function AppSidebar() {
         ref={asideRef}
         tabIndex={-1}
         aria-label={l('Main navigation', 'मुख्य नेविगेशन')}
-        className={`fixed inset-y-0 left-0 z-[65] flex w-[280px] flex-col border-r border-white/10 bg-[#08090c] outline-none transition-transform duration-200 md:z-30 md:w-[264px] md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-[65] flex w-[280px] flex-col border-r border-white/10 bg-[#08090c] outline-none transition-transform duration-200 md:hidden ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

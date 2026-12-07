@@ -16,7 +16,6 @@ import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
 import { SidebarProvider } from '@/components/navigation/SidebarProvider'
 import AppSidebar from '@/components/navigation/AppSidebar'
-import AppFrame from '@/components/navigation/AppFrame'
 import {
   AUTHOR,
   SITE_DESCRIPTION,
@@ -135,16 +134,14 @@ export default function RootLayout({
                   <ChromeGate>
                     <AppSidebar />
                   </ChromeGate>
-                  <AppFrame>
-                    <ChromeGate>
-                      <Navbar />
-                    </ChromeGate>
-                    {children}
-                    <GuestWatchPrompt />
-                    <ChromeGate>
-                      <Footer />
-                    </ChromeGate>
-                  </AppFrame>
+                  <ChromeGate>
+                    <Navbar />
+                  </ChromeGate>
+                  {children}
+                  <GuestWatchPrompt />
+                  <ChromeGate>
+                    <Footer />
+                  </ChromeGate>
                 </SidebarProvider>
                 <ChromeGate>
                   <FeedbackLauncher />
