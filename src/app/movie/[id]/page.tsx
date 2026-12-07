@@ -269,12 +269,6 @@ export default async function MoviePage({ params, searchParams }: { params: { id
               ))}
             </div>
 
-            {movie.overview ? (
-              <p className="text-white/80 leading-relaxed text-sm md:text-base">{movie.overview}</p>
-            ) : (
-              <p className="text-muted-foreground leading-relaxed text-sm md:text-base">No synopsis is available for this movie yet.</p>
-            )}
-
             <div className="flex flex-wrap items-center gap-3">
               <a
                 href="#player"
@@ -291,6 +285,12 @@ export default async function MoviePage({ params, searchParams }: { params: { id
                 backdropPath={movie.backdrop_path}
               />
             </div>
+
+            {movie.overview ? (
+              <p className="text-white/80 leading-relaxed text-sm md:text-base">{movie.overview}</p>
+            ) : (
+              <p className="text-muted-foreground leading-relaxed text-sm md:text-base">No synopsis is available for this movie yet.</p>
+            )}
 
             {/* Cast */}
             {cast.length > 0 && (

@@ -91,7 +91,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {mounted
         ? createPortal(
             <div
-              className="pointer-events-none fixed bottom-5 left-1/2 z-[80] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-3"
+              className="pointer-events-none fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] left-1/2 z-[80] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-3 sm:bottom-5"
               role="status"
               aria-live="polite"
             >

@@ -61,7 +61,7 @@ export default function FeedbackLauncher() {
       onClick={openFeedback}
       aria-label={l('Give feedback', 'फीडबैक दें')}
       title={l('Give feedback', 'फीडबैक दें')}
-      className="fixed bottom-5 right-4 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary text-black shadow-[0_16px_40px_-12px_rgba(251,191,36,0.55)] transition-transform hover:scale-105 hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none sm:right-5"
+      className="fixed bottom-5 right-4 z-40 hidden h-12 w-12 items-center justify-center rounded-full bg-primary text-black shadow-[0_16px_40px_-12px_rgba(251,191,36,0.55)] transition-transform hover:scale-105 hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none sm:right-5 sm:inline-flex"
     >
       <MessageSquare className="h-5 w-5" aria-hidden="true" />
     </button>

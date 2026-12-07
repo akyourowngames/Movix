@@ -14,6 +14,7 @@ import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
 import WhatsNewDialog from '@/components/WhatsNewDialog'
 import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
+import MobileTabBar from '@/components/mobile/MobileTabBar'
 import {
   AUTHOR,
   SITE_DESCRIPTION,
@@ -90,6 +91,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: '#0b0d0f',
   colorScheme: 'dark',
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -134,6 +136,9 @@ export default function RootLayout({
                 <GuestWatchPrompt />
                 <ChromeGate>
                   <Footer />
+                </ChromeGate>
+                <ChromeGate>
+                  <MobileTabBar />
                 </ChromeGate>
                 <ChromeGate>
                   <FeedbackLauncher />

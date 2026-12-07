@@ -269,8 +269,6 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
               ))}
             </div>
 
-            <p className="text-white/80 leading-relaxed text-sm md:text-base">{show.overview || 'No synopsis is available for this series yet.'}</p>
-
             <div className="flex flex-wrap items-center gap-3">
               <a
                 href="#player"
@@ -282,6 +280,8 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
               </a>
               <TrailerButton trailers={trailers} title={show.name} />
             </div>
+
+            <p className="text-white/80 leading-relaxed text-sm md:text-base">{show.overview || 'No synopsis is available for this series yet.'}</p>
 
             {/* Cast */}
             {cast.length > 0 && (

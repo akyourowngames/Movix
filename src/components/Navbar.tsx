@@ -69,6 +69,7 @@ export default function Navbar() {
     return (
         <nav aria-label={l('Primary navigation', 'मुख्य नेविगेशन')} className={`fixed top-0 w-full z-50 border-b transition-colors duration-200 pointer-events-auto ${isScrolled ? 'glassmorphism border-b-white/10 py-3' : 'border-transparent bg-gradient-to-b from-black/70 to-transparent py-4'
             }`}>
+            <div aria-hidden="true" className="h-[env(safe-area-inset-top)] md:hidden" />
             <div className="page-shell flex min-h-12 items-center justify-between gap-4">
                 {/* Logo and Nav Links */}
                 <div className="flex min-w-0 items-center gap-8 xl:gap-12">
