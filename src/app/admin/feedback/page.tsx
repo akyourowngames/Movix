@@ -153,7 +153,7 @@ on conflict (email) do nothing;`}
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Feedback inbox</h1>
           <p className="text-sm text-muted-foreground">
-            What guests and members are telling us.
+            What members are telling us, tied to their accounts.
           </p>
         </div>
       </div>

@@ -14,7 +14,9 @@ import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
 import WhatsNewDialog from '@/components/WhatsNewDialog'
 import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
-import MobileTabBar from '@/components/mobile/MobileTabBar'
+import { SidebarProvider } from '@/components/navigation/SidebarProvider'
+import AppSidebar from '@/components/navigation/AppSidebar'
+import AppFrame from '@/components/navigation/AppFrame'
 import {
   AUTHOR,
   SITE_DESCRIPTION,
@@ -129,17 +131,21 @@ export default function RootLayout({
           <AuthProvider>
             <ToastProvider>
               <FeedbackProvider>
-                <ChromeGate>
-                  <Navbar />
-                </ChromeGate>
-                {children}
-                <GuestWatchPrompt />
-                <ChromeGate>
-                  <Footer />
-                </ChromeGate>
-                <ChromeGate>
-                  <MobileTabBar />
-                </ChromeGate>
+                <SidebarProvider>
+                  <ChromeGate>
+                    <AppSidebar />
+                  </ChromeGate>
+                  <AppFrame>
+                    <ChromeGate>
+                      <Navbar />
+                    </ChromeGate>
+                    {children}
+                    <GuestWatchPrompt />
+                    <ChromeGate>
+                      <Footer />
+                    </ChromeGate>
+                  </AppFrame>
+                </SidebarProvider>
                 <ChromeGate>
                   <FeedbackLauncher />
                 </ChromeGate>

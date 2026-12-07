@@ -295,13 +295,6 @@
   }
 }
 
-/* Mobile tab bar spacing + notched standalone chrome */
-@media (max-width: 767px) {
-  html.has-tabbar body {
-    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
-  }
-}
-
 @media (display-mode: standalone) {
   body {
     padding-top: env(safe-area-inset-top);

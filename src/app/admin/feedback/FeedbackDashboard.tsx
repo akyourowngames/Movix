@@ -22,6 +22,8 @@ export interface FeedbackRow {
   created_at: string
   is_guest: boolean
   display_name: string | null
+  avatar_url: string | null
+  user_email: string | null
   status: string
   public_title: string | null
   public_title_hi: string | null
@@ -272,9 +274,34 @@ export default function FeedbackDashboard({ initial }: { initial: FeedbackOvervi
                     ) : null}
                     <span className="text-white/50">{formatDate(row.created_at)}</span>
                     <span className="text-white/30">·</span>
-                    <span className="text-white/60">
-                      {row.is_guest ? 'Guest' : row.display_name || 'Member'}
-                    </span>
+                    {row.is_guest ? (
+                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-white/45">
+                        Guest (legacy)
+                      </span>
+                    ) : (
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {row.avatar_url ? (
+                          // Google/Supabase avatar; the image optimizer is disabled site-wide.
+                          <img
+                            src={row.avatar_url}
+                            alt=""
+                            className="h-5 w-5 rounded-full border border-white/10 object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-white/70">
+                            {(row.display_name?.[0] || 'M').toUpperCase()}
+                          </span>
+                        )}
+                        <span className="max-w-[140px] truncate text-white/75">
+                          {row.display_name || 'Member'}
+                        </span>
+                        {row.user_email ? (
+                          <span className="hidden max-w-[180px] truncate text-white/35 sm:inline">
+                            {row.user_email}
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
                     {row.vote_count > 0 ? (
                       <span className="text-primary/80">{row.vote_count} votes</span>
                     ) : null}

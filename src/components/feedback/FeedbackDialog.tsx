@@ -168,7 +168,9 @@ export default function FeedbackDialog({ open, onClose }: FeedbackDialogProps) {
               {l('Help us make CineHindi better', 'CineHindi को और बेहतर बनाने में मदद करें')}
             </h2>
             <p className="mt-1 text-sm leading-6 text-white/55">
-              {l('Takes about 10 seconds. No account needed.', 'लगभग 10 सेकंड लगेंगे। अकाउंट की ज़रूरत नहीं।')}
+              {user
+                ? l('Takes about 10 seconds. Tied to your account so you can track it.', 'लगभग 10 सेकंड। आपके अकाउंट से जुड़ा, ताकि आप स्थिति देख सकें।')
+                : l('Sign in to send feedback and track what happens next.', 'फीडबैक भेजने और आगे की स्थिति देखने के लिए साइन इन करें।')}
             </p>
           </div>
           <button
@@ -181,7 +183,27 @@ export default function FeedbackDialog({ open, onClose }: FeedbackDialogProps) {
           </button>
         </div>
 
-        {status === 'success' ? (
+        {!user ? (
+          <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-5 text-center">
+            <CheckCircle2 className="mx-auto h-9 w-9 text-primary" aria-hidden="true" />
+            <p className="mt-3 font-display text-lg font-semibold text-white">
+              {l('Sign in to send feedback', 'फीडबैक भेजने के लिए साइन इन करें')}
+            </p>
+            <p className="mt-1 text-sm leading-6 text-white/60">
+              {l(
+                'Your feedback stays linked to your account so we can follow up and show you the status on the roadmap.',
+                'आपका फीडबैक आपके अकाउंट से जुड़ा रहता है ताकि हम संपर्क कर सकें और रोडमैप पर स्थिति दिखा सकें।'
+              )}
+            </p>
+            <Link
+              href="/login?next=/"
+              onClick={onClose}
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-bold text-black transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {l('Sign in', 'साइन इन')}
+            </Link>
+          </div>
+        ) : status === 'success' ? (
           <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/30 p-5 text-center">
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-300" aria-hidden="true" />
             <p className="mt-3 font-display text-lg font-semibold text-white">

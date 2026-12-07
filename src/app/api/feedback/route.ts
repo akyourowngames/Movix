@@ -30,13 +30,13 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const feedback = normalized.data
-  if (!user && !feedback.guest_fingerprint) {
-    return jsonNoStore({ error: 'invalid_fingerprint' }, { status: 400 })
+  if (!user) {
+    return jsonNoStore({ error: 'auth_required' }, { status: 401 })
   }
 
-  // user_id comes from the auth.uid() column default, never from the client.
+  const feedback = normalized.data
   const { error } = await supabase.from('feedback').insert({
+    user_id: user.id,
     rating: feedback.rating,
     categories: feedback.categories,
     wants_next: feedback.wants_next,
@@ -49,6 +49,9 @@ export async function POST(request: NextRequest) {
   if (error) {
     if (/duplicate_feedback/i.test(error.message || '')) {
       return jsonNoStore({ error: 'duplicate_feedback' }, { status: 409 })
+    }
+    if (error.code === '42501' || /row-level security|violates.*policy/i.test(error.message || '')) {
+      return jsonNoStore({ error: 'auth_required' }, { status: 401 })
     }
     if (error.code === 'PGRST202' || /does not exist|schema cache|42P01/i.test(error.message || '')) {
       return jsonNoStore({ error: 'feedback_unavailable' }, { status: 503 })

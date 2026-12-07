@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { MessageSquare } from 'lucide-react'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
+import { useAuth } from '@/components/AuthProvider'
 import { useLanguage } from '@/components/LanguageProvider'
 import { FEEDBACK_PROMPTED_KEY } from '@/lib/feedback'
 import {
@@ -14,10 +15,12 @@ const AUTO_OPEN_DELAY_MS = 8000
 
 export default function FeedbackLauncher() {
   const { openFeedback } = useFeedback()
+  const { user } = useAuth()
   const { language } = useLanguage()
   const l = (en: string, hi: string) => (language === 'hi' ? hi : en)
 
   useEffect(() => {
+    if (!user) return
     let timer: ReturnType<typeof setTimeout> | undefined
 
     const alreadyPrompted = () => {
@@ -53,7 +56,7 @@ export default function FeedbackLauncher() {
     return () => {
       if (timer) clearTimeout(timer)
     }
-  }, [openFeedback])
+  }, [openFeedback, user])
 
   return (
     <button

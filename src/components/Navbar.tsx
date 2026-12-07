@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Bookmark, Film, Flame, ListChecks, LogOut, MessageSquare, Search, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
+import { AlertCircle, Bookmark, Film, ListChecks, LogOut, Menu, MessageSquare, Search, Settings2, Trophy, UserRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
@@ -11,7 +11,7 @@ import { useAuth } from '@/components/AuthProvider'
 import { useLanguage } from '@/components/LanguageProvider'
 import LanguageToggle from '@/components/LanguageToggle'
 import LeaderboardSheet from '@/components/gamification/LeaderboardSheet'
-import { useGamification } from '@/hooks/useGamification'
+import { useSidebar } from '@/components/navigation/SidebarProvider'
 
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false)
@@ -22,9 +22,9 @@ export default function Navbar() {
     const menuRef = useRef<HTMLDivElement>(null)
     const router = useRouter()
     const { user, profile, loading, signOut } = useAuth()
+    const { openSidebar } = useSidebar()
     const { language } = useLanguage()
     const l = (en: string, hi: string) => (language === 'hi' ? hi : en)
-    const gamification = useGamification(user?.id)
 
     useEffect(() => {
         const handleScroll = () => {
@@ -67,54 +67,31 @@ export default function Navbar() {
     const initial = (displayName[0] || 'U').toUpperCase()
 
     return (
-        <nav aria-label={l('Primary navigation', 'मुख्य नेविगेशन')} className={`fixed top-0 w-full z-50 border-b transition-colors duration-200 pointer-events-auto ${isScrolled ? 'glassmorphism border-b-white/10 py-3' : 'border-transparent bg-gradient-to-b from-black/70 to-transparent py-4'
+        <nav aria-label={l('Primary navigation', 'मुख्य नेविगेशन')} className={`fixed top-0 z-50 border-b transition-colors duration-200 pointer-events-auto md:left-[264px] md:w-[calc(100%-264px)] ${isScrolled ? 'glassmorphism border-b-white/10 py-3' : 'border-transparent bg-gradient-to-b from-black/70 to-transparent py-4'
             }`}>
             <div aria-hidden="true" className="h-[env(safe-area-inset-top)] md:hidden" />
             <div className="page-shell flex min-h-12 items-center justify-between gap-4">
-                {/* Logo and Nav Links */}
-                <div className="flex min-w-0 items-center gap-8 xl:gap-12">
-                    <Link href="/" className="group flex shrink-0 items-center gap-2 sm:gap-2.5">
-                        <Film className="h-6 w-6 text-primary sm:h-7 sm:w-7" />
-                        <span className="font-display text-lg font-bold tracking-tight text-primary sm:text-xl md:text-2xl">
-                            CineHindi
-                        </span>
-                        <span className="hidden pb-1 text-[10px] uppercase tracking-[0.3em] text-muted-foreground sm:block self-end">
-                            सिनेमाघर
-                        </span>
+                {/* Mobile menu + desktop search */}
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={openSidebar}
+                        aria-label={l('Open navigation', 'नेविगेशन खोलें')}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:hidden"
+                    >
+                        <Menu className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <Link href="/" className="group flex shrink-0 items-center gap-2 md:hidden">
+                        <Film className="h-6 w-6 text-primary" />
+                        <span className="font-display text-lg font-bold tracking-tight text-primary">CineHindi</span>
                     </Link>
-
-                    <div className="hidden md:flex items-center gap-6 text-[13px] font-semibold lg:gap-8">
-                        <Link href="/" className="text-white/70 hover:text-white transition-colors relative group">
-                            {l('Home', 'होम')}
-                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
-                        </Link>
-                        <Link href="/browse" className="text-white/70 hover:text-white transition-colors relative group">
-                            {l('Movies', 'फिल्में')}
-                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
-                        </Link>
-                        <Link href="/sports" className="text-white/70 hover:text-white transition-colors relative group">
-                            {l('Sports', 'खेल')}
-                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
-                        </Link>
-                        <Link href="/search" className="text-white/70 hover:text-white transition-colors relative group">
-                            {l('Search', 'खोज')}
-                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
-                        </Link>
-                        <Link href="/leaderboard" className="text-white/70 hover:text-white transition-colors relative group">
-                            {l('Leaderboard', 'लीडरबोर्ड')}
-                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
-                        </Link>
-                        <Link href="/profile" className="text-white/70 hover:text-white transition-colors relative group">
-                            {l('My List', 'मेरी लिस्ट')}
-                            <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
-                        </Link>
+                    <div className="hidden min-w-0 md:flex">
+                        <NavbarSearch />
                     </div>
                 </div>
 
                 {/* Right Section */}
                 <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:gap-5">
-                    <NavbarSearch />
-
                     <Link
                         href="/search"
                         aria-label={l('Search', 'खोज')}
@@ -123,35 +100,15 @@ export default function Navbar() {
                         <Search className="h-5 w-5" aria-hidden="true" />
                     </Link>
 
-                    <LanguageToggle />
-
-                    {user && (
-                        <div className="hidden items-center gap-2 sm:flex">
-                            <span
-                                title={l('Daily streak', 'डेली स्ट्रीक')}
-                                className="flex min-h-9 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 text-xs font-semibold tabular-nums text-white/80"
-                            >
-                                <Flame
-                                    aria-hidden="true"
-                                    className={`h-4 w-4 ${gamification.data?.watched_today ? 'text-primary' : 'text-white/40'}`}
-                                />
-                                {gamification.data?.current_streak ?? 0}
-                            </span>
-                            <span
-                                title="XP"
-                                className="flex min-h-9 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 text-xs font-semibold tabular-nums text-white/80"
-                            >
-                                <Zap aria-hidden="true" className="h-4 w-4 text-primary" />
-                                {(gamification.data?.xp ?? 0).toLocaleString('en-IN')}
-                            </span>
-                        </div>
-                    )}
+                    <div className="hidden sm:block">
+                        <LanguageToggle />
+                    </div>
 
                     <button
                         type="button"
                         onClick={() => setBoardOpen(true)}
                         aria-label={l('Leaderboard', 'लीडरबोर्ड')}
-                        className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="hidden min-h-11 min-w-11 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inline-flex"
                     >
                         <Trophy aria-hidden="true" className="h-5 w-5" />
                     </button>

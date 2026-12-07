@@ -144,7 +144,7 @@ export default function InstallPrompt() {
   if (mode === 'hidden' || isOpen) return null
 
   return (
-    <div className="fixed inset-x-3 bottom-[calc(6.75rem+env(safe-area-inset-bottom))] z-30 sm:inset-x-auto sm:bottom-5 sm:left-4 sm:w-[340px]">
+    <div className="fixed inset-x-3 bottom-20 z-30 sm:inset-x-auto sm:bottom-5 sm:left-4 sm:w-[340px]">
       <div
         role="dialog"
         aria-label={l('Install CineHindi', 'CineHindi इंस्टॉल करें')}
