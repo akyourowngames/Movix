@@ -8,6 +8,29 @@ export interface ReleaseNote {
 /** Newest first. Bump the id of the first entry on every deploy. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2026-12-07-mobile',
+    date: '2026-12-07',
+    title: { en: "What's new", hi: 'नया क्या है' },
+    items: [
+      {
+        en: 'Mobile now has a proper sidebar menu on every page — Browse, Sports, Search, My List, Leaderboard, Roadmap, About and Privacy are one tap away. No more footer-only pages.',
+        hi: 'मोबाइल पर हर पेज पर साइडबार मेन्यू आ गया है — ब्राउज़, खेल, खोज, मेरी लिस्ट, लीडरबोर्ड, रोडमैप, परिचय और गोपनीयता बस एक टैप दूर।',
+      },
+      {
+        en: 'Watch Now and Watch Trailer sit above the synopsis on phones, so you can start watching without scrolling through text.',
+        hi: 'फोन पर Watch Now और Watch Trailer अब विवरण से ऊपर हैं — लंबा टेक्स्ट स्क्रॉल किए बिना तुरंत देखना शुरू करें।',
+      },
+      {
+        en: 'XP finally works for embedded players: watch time now adds up across the day, streaks include it, and the leaderboard shows real ranks.',
+        hi: 'एम्बेडेड प्लेयर पर XP अब काम करता है: पूरे दिन का समय जुड़ता है, स्ट्रीक में गिना जाता है और लीडरबोर्ड पर असली रैंक दिखती है।',
+      },
+      {
+        en: 'Feedback stays linked to your account now — send it once and track its status on the roadmap under “Your requests”.',
+        hi: 'फीडबैक अब आपके अकाउंट से जुड़ा रहता है — एक बार भेजें और रोडमैप पर “आपके अनुरोध” में स्थिति देखें।',
+      },
+    ],
+  },
+  {
     id: '2026-12-03-signin',
     date: '2026-12-03',
     title: { en: "What's new", hi: 'नया क्या है' },
