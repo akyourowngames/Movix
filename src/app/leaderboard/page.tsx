@@ -26,7 +26,8 @@ export default function LeaderboardPage() {
           <p className="eyebrow text-primary">CineHindi</p>
           <h1 className="font-display text-3xl font-bold md:text-4xl">Leaderboard</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            XP comes from verified watch time — 1 XP for every 2 minutes.
+            XP comes from watch time — 1 XP per 2 minutes of verified playback, or 1 XP per
+            10 minutes from embedded players (up to 6 XP a day).
           </p>
         </header>
 

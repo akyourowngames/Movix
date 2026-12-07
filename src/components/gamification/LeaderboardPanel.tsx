@@ -145,7 +145,10 @@ export const LeaderboardPanel = ({
                 `आप #${me.rank} पर हैं — ${zoneLabel(me.rank).hi}`
               )
             : signedIn
-              ? l('Watch 1 minute to enter the board.', 'बोर्ड पर आने के लिए 1 मिनट देखें।')
+              ? l(
+                  'XP starts at 2 min of verified playback or 10 min of embedded playback.',
+                  'XP 2 मिनट वेरिफाइड या 10 मिनट एम्बेडेड प्लेबैक से शुरू होता है।'
+                )
               : l('Sign in to join the board.', 'बोर्ड में शामिल होने के लिए साइन इन करें।')}
         </p>
       </div>
@@ -174,8 +177,8 @@ export const LeaderboardPanel = ({
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-black/20 p-5 text-center text-sm text-muted-foreground">
           {l(
-            'No one has earned XP yet. Watch something to claim the top spot.',
-            'अभी किसी ने XP नहीं कमाया। टॉप पर आने के लिए कुछ देखें।'
+            'No XP here yet. Try All time, or watch something to claim the top spot.',
+            'यहाँ अभी XP नहीं है। अब तक देखें, या टॉप पर आने के लिए कुछ देखें।'
           )}
         </div>
       ) : (

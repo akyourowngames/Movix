@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { initializeSupabase } from '@/lib/supabase/client'
 import type {
   GamificationProfile,
@@ -14,6 +14,7 @@ export const useLeaderboard = (active: boolean, signedIn: boolean) => {
   const [level, setLevel] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
+  const autoSwitched = useRef(false)
 
   const load = useCallback(
     async (nextScope: LeaderboardScope) => {
@@ -28,7 +29,20 @@ export const useLeaderboard = (active: boolean, signedIn: boolean) => {
           p_limit: 50,
         })
         if (boardRes.error) throw new Error(boardRes.error.message)
-        setPayload(boardRes.data as unknown as LeaderboardPayload)
+        const data = boardRes.data as unknown as LeaderboardPayload
+        setPayload(data)
+
+        // A quiet week should not look broken; fall back to all-time once.
+        if (
+          !autoSwitched.current &&
+          nextScope === 'weekly' &&
+          Array.isArray(data?.rows) &&
+          data.rows.length === 0
+        ) {
+          autoSwitched.current = true
+          setScope('all')
+          return
+        }
 
         if (signedIn) {
           const profileRes = await supabase.rpc('gamification_profile')
