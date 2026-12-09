@@ -241,10 +241,23 @@ const fetchFlixServers = async (anilistId: number, episode: number) => {
   )
 }
 
-const pickServer = (servers: ReAnimeServer[]) =>
+const pickServer = (servers: ReAnimeServer[], lang: 'sub' | 'dub') =>
+  servers.find((server) => server.dataType === lang && server.serverName === 'HD-1') ||
+  servers.find((server) => server.dataType === lang) ||
   servers.find((server) => server.dataType === 'sub' && server.serverName === 'HD-1') ||
   servers.find((server) => server.dataType === 'sub') ||
   servers[0]
+
+const withDubAudio = (url: string, lang: 'sub' | 'dub') => {
+  if (lang !== 'dub') return url
+  try {
+    const target = new URL(url)
+    target.searchParams.set('a', '1')
+    return target.toString()
+  } catch {
+    return url
+  }
+}
 
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, 'reanime', 30, 60_000)
@@ -259,7 +272,8 @@ export async function GET(request: NextRequest) {
 
   const season = Math.min(Math.max(Number(params.get('season')) || 1, 1), 500)
   const episode = Math.min(Math.max(Number(params.get('episode')) || 1, 1), 10_000)
-  const cacheKey = `reanime:${mediaType}:${tmdbId}:${season}:${episode}`
+  const lang: 'sub' | 'dub' = params.get('lang') === 'dub' ? 'dub' : 'sub'
+  const cacheKey = `reanime:${mediaType}:${tmdbId}:${season}:${episode}:${lang}`
   const cached = cache.get(cacheKey)
   if (cached && cached.expiresAt > Date.now()) {
     return NextResponse.json(cached.value, { headers: { 'Cache-Control': 'no-store' } })
@@ -282,16 +296,17 @@ export async function GET(request: NextRequest) {
     }
 
     const servers = await fetchFlixServers(anilistId, mediaType === 'movie' ? 1 : episode)
-    const server = pickServer(servers)
+    const server = pickServer(servers, lang)
     if (!server?.dataLink) {
       return NextResponse.json({ error: 'stream_not_found' }, { status: 404 })
     }
 
     const payload = {
-      url: server.dataLink,
+      url: withDubAudio(server.dataLink, lang),
       mode: 'iframe',
       provider: 'Re:ANIME',
       server: server.serverName || 'FlixCloud',
+      lang: server.dataType === 'dub' ? 'dub' : 'sub',
       verified: true,
       episode: mediaType === 'movie' ? 1 : episode,
     }

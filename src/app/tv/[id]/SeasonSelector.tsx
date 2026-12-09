@@ -278,6 +278,15 @@ export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isA
 
   const currentSeason = validSeasons.find(s => s.season_number === selectedSeason)
   const currentEpisode = episodes.find(e => e.episode_number === selectedEpisode)
+  const currentEpisodeIndex = currentEpisode
+    ? episodes.findIndex((episode) => episode.episode_number === currentEpisode.episode_number)
+    : -1
+  const nextEpisode = currentEpisodeIndex >= 0 ? episodes[currentEpisodeIndex + 1] : undefined
+  const playNextEpisode = () => {
+    if (!nextEpisode) return
+    setSelectedEpisode(nextEpisode.episode_number)
+    setShowEpisodeList(false)
+  }
   const episodeImage = (episode: Episode) =>
     episode.image_url ||
     (episode.still_path ? `https://image.tmdb.org/t/p/w500${episode.still_path}` : '') ||
@@ -540,6 +549,8 @@ export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isA
               isAnime={isAnime}
               seasonName={currentSeason?.name}
               initialServerId={initialServerId ?? resumeServerId}
+              nextEpisode={nextEpisode?.episode_number}
+              onPlayNext={nextEpisode ? playNextEpisode : undefined}
             />
           </PlayerGate>
         </>

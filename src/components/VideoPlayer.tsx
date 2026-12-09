@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import dynamic from 'next/dynamic'
-import { Check, ChevronDown, Maximize, RefreshCw, Wifi, WifiOff } from 'lucide-react'
+import { Check, ChevronDown, Maximize, Play, RefreshCw, Wifi, WifiOff } from 'lucide-react'
 import { recordPlayback } from '@/lib/profileActions'
 import { useAuth } from '@/components/AuthProvider'
 import { useWatchSession, type WatchSessionTarget } from '@/hooks/useWatchSession'
@@ -130,6 +130,13 @@ const languageChip = (lang: 'hi' | 'en' | 'ja') =>
       ? 'bg-fuchsia-400/15 text-fuchsia-300'
       : 'bg-sky-400/15 text-sky-300'
 
+const chipClass = (active: boolean) =>
+  `inline-flex min-h-9 items-center rounded-full border px-3 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+    active
+      ? 'border-primary/70 bg-primary/15 text-primary'
+      : 'border-white/15 text-muted-foreground hover:border-white/30 hover:text-white'
+  }`
+
 interface VideoPlayerProps {
   tmdbId: string
   imdbId?: string
@@ -140,10 +147,29 @@ interface VideoPlayerProps {
   isAnime?: boolean
   seasonName?: string
   initialServerId?: string
+  /** Next episode number, when the show has one after the current episode. */
+  nextEpisode?: number
+  /** Navigates to and starts the next episode. */
+  onPlayNext?: () => void
   /** When set, exposes a player adapter under this room id for watch party sync. */
   watchPartyPlayerId?: string
   /** Makes the player's fullscreen control expand the room stage and chat. */
   watchPartyFullscreenTarget?: { current: HTMLElement | null }
+}
+
+interface PlayerPrefs {
+  lang: 'sub' | 'dub'
+  autoNext: boolean
+  skipIntro: boolean
+  skipOutro: boolean
+}
+
+const PLAYER_PREFS_KEY = 'movix_player_prefs'
+const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
+  lang: 'sub',
+  autoNext: true,
+  skipIntro: true,
+  skipOutro: true,
 }
 
 export default function VideoPlayer({
@@ -156,6 +182,8 @@ export default function VideoPlayer({
   isAnime = false,
   seasonName,
   initialServerId,
+  nextEpisode,
+  onPlayNext,
   watchPartyPlayerId,
   watchPartyFullscreenTarget,
 }: VideoPlayerProps) {
@@ -181,12 +209,52 @@ export default function VideoPlayer({
     subtitleSrc?: string
   } | null>(null)
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null)
+  const [prefs, setPrefs] = useState<PlayerPrefs>(DEFAULT_PLAYER_PREFS)
+  const [upNext, setUpNext] = useState(false)
+  const [countdown, setCountdown] = useState(10)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const endedHandled = useRef(false)
   const mobileDefaultApplied = useRef(false)
   const { language } = useLanguage()
   const { user } = useAuth()
 
   const currentServer = SERVERS[serverIndex]
   const isResolver = currentServer.kind === 'resolver'
+  const isReanime = currentServer.id === 'reanime'
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PLAYER_PREFS_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as Partial<PlayerPrefs>
+      setPrefs((prev) => ({
+        lang: parsed.lang === 'dub' || parsed.lang === 'sub' ? parsed.lang : prev.lang,
+        autoNext: typeof parsed.autoNext === 'boolean' ? parsed.autoNext : prev.autoNext,
+        skipIntro: typeof parsed.skipIntro === 'boolean' ? parsed.skipIntro : prev.skipIntro,
+        skipOutro: typeof parsed.skipOutro === 'boolean' ? parsed.skipOutro : prev.skipOutro,
+      }))
+    } catch {
+      // Storage can be blocked; defaults are fine.
+    }
+  }, [])
+
+  const updatePrefs = (patch: Partial<PlayerPrefs>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch }
+      try {
+        localStorage.setItem(PLAYER_PREFS_KEY, JSON.stringify(next))
+      } catch {
+        // Persisting preferences is best-effort.
+      }
+      return next
+    })
+  }
+
+  useEffect(() => {
+    endedHandled.current = false
+    setUpNext(false)
+    setCountdown(10)
+  }, [tmdbId, type, season, episode, serverIndex, prefs.lang, iframeKey])
 
   // Prefer AutoEmbed on phones unless the user already chose a server.
   useEffect(() => {
@@ -217,10 +285,13 @@ export default function VideoPlayer({
 
     const controller = new AbortController()
     let cancelled = false
-    const resolverUrl =
+    const baseUrl =
       type === 'tv'
         ? currentServer.tv(tmdbId, season, episode, imdbId, seasonName)
         : currentServer.movie(tmdbId, imdbId)
+    const resolverUrl = isReanime
+      ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}lang=${prefs.lang}`
+      : baseUrl
 
     setResolved(null)
     setLoading(true)
@@ -254,7 +325,7 @@ export default function VideoPlayer({
       cancelled = true
       controller.abort()
     }
-  }, [isResolver, currentServer, serverIndex, tmdbId, imdbId, type, season, episode, seasonName, iframeKey])
+  }, [isResolver, currentServer, serverIndex, tmdbId, imdbId, type, season, episode, seasonName, iframeKey, prefs.lang, isReanime])
 
   useEffect(() => {
     recordPlayback({
@@ -285,6 +356,59 @@ export default function VideoPlayer({
   const streamSrc = isResolver && resolved && resolved.mode !== 'iframe' ? resolved.src : null
   const streamMode = resolved?.mode === 'file' ? 'file' : 'hls'
   const externalUrl = isResolver ? resolved?.src || '' : getEmbedUrl()
+
+  const postReanimePrefs = useCallback(() => {
+    if (!isReanime) return
+    iframeRef.current?.contentWindow?.postMessage(
+      {
+        command: 'updatePreferences',
+        value: { skipIntro: prefs.skipIntro, skipOutro: prefs.skipOutro, autoPlay: false },
+      },
+      '*'
+    )
+  }, [isReanime, prefs.skipIntro, prefs.skipOutro])
+
+  useEffect(() => {
+    postReanimePrefs()
+    const timer = setTimeout(postReanimePrefs, 1500)
+    return () => clearTimeout(timer)
+  }, [postReanimePrefs, iframeSrc, iframeKey])
+
+  const showUpNext = useCallback(() => {
+    if (endedHandled.current || nextEpisode == null || !onPlayNext) return
+    endedHandled.current = true
+    setUpNext(true)
+    setCountdown(10)
+  }, [nextEpisode, onPlayNext])
+
+  useEffect(() => {
+    if (!videoElement) return
+    const handleEnded = () => showUpNext()
+    videoElement.addEventListener('ended', handleEnded)
+    return () => videoElement.removeEventListener('ended', handleEnded)
+  }, [videoElement, showUpNext])
+
+  useEffect(() => {
+    if (!isReanime || resolved?.mode !== 'iframe') return
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return
+      if (typeof event.data?.playerStatus === 'string') postReanimePrefs()
+      if (event.data?.playerStatus === 'Ended') showUpNext()
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [isReanime, resolved, showUpNext, postReanimePrefs])
+
+  useEffect(() => {
+    if (!upNext || !prefs.autoNext) return
+    if (countdown <= 0) {
+      setUpNext(false)
+      onPlayNext?.()
+      return
+    }
+    const timer = setTimeout(() => setCountdown((value) => value - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [upNext, prefs.autoNext, countdown, onPlayNext])
 
   const watchTarget = useMemo<WatchSessionTarget | null>(() => {
     const numericId = Number(tmdbId)
@@ -446,6 +570,74 @@ export default function VideoPlayer({
             )
           })}
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Playback
+          </span>
+          {isReanime && (
+            <div
+              role="group"
+              aria-label="Audio language"
+              className="inline-flex overflow-hidden rounded-full border border-white/15"
+            >
+              {(['sub', 'dub'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={prefs.lang === value}
+                  aria-label={value === 'sub' ? 'Japanese audio with subtitles' : 'English dub'}
+                  onClick={() => updatePrefs({ lang: value })}
+                  className={`min-h-9 px-3 text-[11px] font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    prefs.lang === value
+                      ? 'bg-primary text-black'
+                      : 'text-muted-foreground hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            aria-pressed={prefs.autoNext}
+            onClick={() => updatePrefs({ autoNext: !prefs.autoNext })}
+            className={chipClass(prefs.autoNext)}
+          >
+            Auto next
+          </button>
+          {isReanime && (
+            <>
+              <button
+                type="button"
+                aria-pressed={prefs.skipIntro}
+                onClick={() => updatePrefs({ skipIntro: !prefs.skipIntro })}
+                className={chipClass(prefs.skipIntro)}
+              >
+                Skip intro
+              </button>
+              <button
+                type="button"
+                aria-pressed={prefs.skipOutro}
+                onClick={() => updatePrefs({ skipOutro: !prefs.skipOutro })}
+                className={chipClass(prefs.skipOutro)}
+              >
+                Skip outro
+              </button>
+            </>
+          )}
+          {nextEpisode != null && onPlayNext && (
+            <button
+              type="button"
+              onClick={onPlayNext}
+              className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <Play className="h-3 w-3" aria-hidden="true" />
+              Next ep
+            </button>
+          )}
+        </div>
       </section>
 
       {/* Player */}
@@ -527,6 +719,7 @@ export default function VideoPlayer({
         ) : iframeSrc ? (
           <iframe
             key={`player-${serverIndex}-${iframeKey}-${frameIdentity}`}
+            ref={iframeRef}
             src={iframeSrc}
             title={title ? `Video player for ${title}` : `Video player from ${currentServer.name}`}
             className={`w-full h-full transition-opacity duration-500 ${
@@ -536,6 +729,7 @@ export default function VideoPlayer({
             allow={watchPartyPlayerId ? 'autoplay; encrypted-media; picture-in-picture' : 'autoplay; encrypted-media; picture-in-picture; fullscreen'}
             referrerPolicy="origin"
             onLoad={() => {
+              postReanimePrefs()
               setLoading(false)
               setError(false)
             }}
@@ -545,6 +739,49 @@ export default function VideoPlayer({
             }}
           />
         ) : null}
+        {upNext && nextEpisode != null && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Up next: episode ${nextEpisode}`}
+            className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-4"
+          >
+            <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-zinc-900 p-6 text-center shadow-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Up next
+              </p>
+              <p className="mt-1 text-xl font-semibold text-white">Episode {nextEpisode}</p>
+              {prefs.autoNext && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Playing in {Math.max(countdown, 0)}s
+                </p>
+              )}
+              <div className="mt-5 flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUpNext(false)
+                    onPlayNext?.()
+                  }}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-black transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                  Play now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUpNext(false)
+                    setCountdown(10)
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-5 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {watchPartyPlayerId && watchPartyFullscreenTarget && (
           <button
             type="button"
