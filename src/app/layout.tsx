@@ -14,6 +14,7 @@ import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
 import WhatsNewDialog from '@/components/WhatsNewDialog'
 import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
+import SmoothScrollProvider from '@/components/effects/SmoothScrollProvider'
 import { SidebarProvider } from '@/components/navigation/SidebarProvider'
 import AppSidebar from '@/components/navigation/AppSidebar'
 import {
@@ -26,17 +27,17 @@ import {
   siteJsonLd,
 } from '@/lib/site'
 
-const playfair = localFont({
-  src: '../fonts/playfair-display-400.woff2',
-  variable: '--font-playfair',
-  weight: '400 900',
+const inter = localFont({
+  src: '../fonts/inter-variable.woff2',
+  variable: '--font-inter',
+  weight: '100 900',
   display: 'swap',
 })
 
-const dmSans = localFont({
-  src: '../fonts/dm-sans-400.woff2',
-  variable: '--font-dm-sans',
-  weight: '400 700',
+const geistMono = localFont({
+  src: '../fonts/geist-mono-variable.woff2',
+  variable: '--font-geist-mono',
+  weight: '100 900',
   display: 'swap',
 })
 
@@ -125,7 +126,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd) }}
         />
       </head>
-      <body className={`${playfair.variable} ${dmSans.variable} font-sans antialiased bg-background text-foreground min-h-screen selection:bg-primary/30 selection:text-white`}>
+      <body className={`${inter.variable} ${geistMono.variable} noise-overlay font-sans antialiased bg-background text-foreground min-h-screen selection:bg-primary/30 selection:text-white`}>
+        <SmoothScrollProvider>
         <LanguageProvider>
           <AuthProvider>
             <ToastProvider>
@@ -158,6 +160,7 @@ export default function RootLayout({
             </ToastProvider>
           </AuthProvider>
         </LanguageProvider>
+        </SmoothScrollProvider>
       </body>
     </html>
   )

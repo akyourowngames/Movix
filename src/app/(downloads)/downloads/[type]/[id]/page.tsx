@@ -137,7 +137,7 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
               Downloads
             </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-foreground sm:text-4xl">
+            <h1 className="mt-2 font-display text-3xl font-semibold leading-tight text-foreground sm:text-4xl">
               {name}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -166,7 +166,7 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
         {groups.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center">
             <HardDrive className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
-            <h2 className="mt-4 font-serif text-2xl text-foreground">No verified downloads yet</h2>
+            <h2 className="mt-4 font-display text-2xl text-foreground">No verified downloads yet</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
               Links are checked every few hours and removed when a host drops them. Check back
               soon, or use a streaming server in the meantime.
@@ -192,7 +192,7 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
                   className="overflow-hidden rounded-2xl border border-white/10 bg-card/60"
                 >
                   <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
-                    <h2 id={headingId} className="font-serif text-xl text-foreground">
+                    <h2 id={headingId} className="font-display text-xl text-foreground">
                       {group.resolution}
                     </h2>
                     <span className="text-xs text-muted-foreground">

@@ -170,7 +170,7 @@ export default function HeroSection({ movies }: HeroSectionProps) {
             </div>
 
             {/* Movie Title - Shows original Hindi title */}
-            <h1 className="relative z-20 mb-4 font-display text-[clamp(2.4rem,5.5vw,5.25rem)] font-semibold leading-[0.98] tracking-tight text-white">
+            <h1 className="relative z-20 mb-4 font-display text-[clamp(2.4rem,5.5vw,5.25rem)] font-bold leading-[0.98] tracking-[-0.045em] text-white">
               <span>
                 {currentMovie.original_title || currentMovie.title}
               </span>
