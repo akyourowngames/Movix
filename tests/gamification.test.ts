@@ -244,7 +244,7 @@ test('session start parser accepts movies and episodes', () => {
     media_type: 'movie',
     tmdb_id: 550,
     title: '  Fight Club  ',
-    server: 'aniwaves',
+    server: 'reanime',
   })
   assert.ok(movie.ok)
   assert.equal(movie.value.mediaType, 'movie')

@@ -14,7 +14,7 @@
  * Player adapter contract
  * -----------------------
  * Providers differ in what they expose:
- *   - 'seekable': a media element we control (AniWaves / anime-hindi resolve to
+ *   - 'seekable': a media element we control (anime-hindi resolves to
  *     HLSPlayer). Position, play/pause and seek are reliable.
  *   - 'embed': a third-party iframe. We get no playback events and cannot seek.
  *     The UI must NOT claim real sync for these providers.

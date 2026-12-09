@@ -94,15 +94,15 @@ const SERVERS: StreamServer[] = [
     languages: ['en'],
   },
   {
-    id: 'aniwaves',
-    name: 'AniWaves',
+    id: 'reanime',
+    name: 'Re:ANIME',
     kind: 'resolver',
     animeOnly: true,
     movie: (id: string) =>
-      `/api/aniwaves?type=movie&tmdbId=${encodeURIComponent(id)}&season=1&episode=1`,
-    tv: (id: string, s: number, e: number, _imdbId?: string, seasonName?: string) =>
-      `/api/aniwaves?type=tv&tmdbId=${encodeURIComponent(id)}&season=${s}&episode=${e}${seasonName ? `&seasonName=${encodeURIComponent(seasonName)}` : ''}`,
-    note: 'Anime only • Japanese sub/dub • AniWaves direct player',
+      `/api/reanime?type=movie&tmdbId=${encodeURIComponent(id)}&season=1&episode=1`,
+    tv: (id: string, s: number, e: number) =>
+      `/api/reanime?type=tv&tmdbId=${encodeURIComponent(id)}&season=${s}&episode=${e}`,
+    note: 'Anime only • Sub & dub • FlixCloud player',
     languages: ['ja', 'en'],
   },
   {

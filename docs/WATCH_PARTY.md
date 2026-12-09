@@ -198,7 +198,7 @@ interface WatchPartyPlayerAdapter {
 
 - `VideoPlayer` registers an adapter under the room id
   (`registerWatchPartyPlayer`).
-- HLS/file streams (AniWaves, Anime Hindi via the resolver → `HLSPlayer`)
+- HLS/file streams (Anime Hindi via the resolver → `HLSPlayer`)
   register a `seekable` adapter and support real play/pause/seek sync.
 - Third-party iframes register an `embed` adapter. The UI explicitly says sync
   is unavailable for them — **do not claim playback sync there**.

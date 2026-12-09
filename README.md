@@ -51,7 +51,7 @@ It was built around one idea: **discovery should feel cinematic, and playback sh
 - 🍿 **One-button Hindi anime** — the **Anime Hindi** server tries Hindidub first, verifies the source, then falls back to HDAnime automatically.
 - ▶️ **Continue Playing on home** — guests and signed-in users resume the exact title/episode **and the same playback server**.
 - 🔄 **Daily recommendations** — quality-band rotation and changing source pages keep the feed from freezing on the same titles.
-- 🌊 **AniWaves anime crawler** — resolves a title to AniWaves, selects the episode and sub/dub server, then plays the stream through a signed HLS proxy.
+- 🎬 **Re:ANIME anime resolver** — maps a TMDB title to its AniList entry, resolves the exact season/episode, and plays the sub/dub stream from Re:ANIME's FlixCloud player.
 - 🗂️ **AniList anime seasons** — anime season and episode counts come from AniList, so JJK and Bleach are not collapsed into TMDB’s merged seasons.
 - 🔁 **Multi-server playback** — HLS.js + embed fallbacks with per-server hints and mobile-friendly defaults.
 - 📺 **Episode resume** — TV pages remember the last season and episode you opened.
@@ -156,7 +156,7 @@ src/
 │   ├── admin/analytics/         # live analytics dashboard
 │   └── api/
 │       ├── anime-hindi/         # one-button Hindi anime resolver
-│       ├── aniwaves/            # AniWaves episode/server crawler
+│       ├── reanime/             # Re:ANIME episode/server resolver
 │       ├── catalog/             # TMDB catalogue
 │       ├── search/              # language-aware search
 │       ├── recommend/           # personal recommendations
@@ -245,13 +245,13 @@ Import the repo into Vercel, add the environment variables, and deploy. No datab
 | `GET /api/season?tv=&season=` | Season episode list |
 | `GET /api/recommend` | Personal recommendation scoring |
 | `GET /api/anime-hindi?type=&tmdbId=&season=&episode=` | One-button Hindi anime resolver |
-| `GET /api/aniwaves?type=&tmdbId=&season=&episode=` | AniWaves sub/dub crawler |
+| `GET /api/reanime?type=&tmdbId=&season=&episode=` | Re:ANIME (FlixCloud) anime resolver |
 | `POST /api/pulse` | First-party analytics heartbeat |
 | `GET /api/admin/analytics` | Admin analytics overview |
 
 `/api/anime-hindi` tries **Hindidub** first, checks the top sources, then falls back to **HDAnime**. It caches results for five minutes, rate-limits requests, and only accepts public HTTPS embed URLs.
 
-`/api/aniwaves` searches AniWaves by title, maps the requested episode, picks the sub/dub server, and returns a signed, proxied HLS stream.
+`/api/reanime` maps the TMDB title to an AniList id (ani.zip, with an AniList search fallback for later seasons), requests the episode from Re:ANIME, and returns the sub HD server's FlixCloud embed.
 
 ---
 

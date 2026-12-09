@@ -257,7 +257,7 @@ export default function WatchPartyRoom({ roomId, inviteToken, movieId, title, ba
         ? 'You control playback. Play, pause and seeks are broadcast; everyone following the host stays in step.'
         : 'Follow host keeps your player in step. Toggle it off to watch at your own pace.'
       : party.playerKind === 'embed'
-        ? 'This server is a third-party embed. Chat, notes and reactions are live, but the provider does not expose play/pause or seek — true sync needs an HLS server (AniWaves / Anime Hindi).'
+        ? 'This server is a third-party embed. Chat, notes and reactions are live, but the provider does not expose play/pause or seek — true sync needs an HLS server (Anime Hindi).'
         : 'Preparing the player. Sync becomes available once a seekable stream is loaded.'
 
   const renderGate = () => {
