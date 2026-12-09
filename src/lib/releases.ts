@@ -8,6 +8,17 @@ export interface ReleaseNote {
 /** Newest first. Bump the id of the first entry on every deploy. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2026-12-07-player',
+    date: '2026-12-07',
+    title: { en: "What's new", hi: 'नया क्या है' },
+    items: [
+      {
+        en: 'A new video player is live: quality menu, subtitles on by default, playback speed, picture-in-picture, keyboard shortcuts and fullscreen — all styled to CineHindi.',
+        hi: 'नया वीडियो प्लेयर लाइव है: क्वालिटी मेनू, डिफ़ॉल्ट सबटाइटल, प्लेबैक स्पीड, पिक्चर-इन-पिक्चर, कीबोर्ड शॉर्टकट और फुलस्क्रीन — CineHindi स्टाइल में।',
+      },
+    ],
+  },
+  {
     id: '2026-12-07-mobile',
     date: '2026-12-07',
     title: { en: "What's new", hi: 'नया क्या है' },
