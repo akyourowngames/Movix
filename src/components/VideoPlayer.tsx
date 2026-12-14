@@ -616,7 +616,7 @@ export default function VideoPlayer({
           <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Playback
           </span>
-          {isHindiExclusive && (
+          {isHindiExclusive && (hindiSources.length > 1 || error) && (
             <label className="inline-flex items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Source
