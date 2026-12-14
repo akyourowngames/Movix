@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Download, HardDrive, Zap } from '
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import { getImageUrl } from '@/lib/catalog'
 import { getTitleDownloads, groupDownloads, type DownloadMediaType } from '@/lib/downloads'
-import { getDirectMirrors } from '@/lib/nextdrive'
+import { getDownloadMirrors } from '@/lib/directSources'
 import { isSupabaseConfigured } from '@/lib/supabase/server'
 import DownloadLinkButton from './DownloadLinkButton'
 import ReportLinkButton from './ReportLinkButton'
@@ -28,6 +28,7 @@ interface TitleDetails {
   release_date?: string
   first_air_date?: string
   overview?: string
+  external_ids?: { imdb_id?: string | null }
 }
 
 const loadDetails = async (
@@ -104,14 +105,16 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
   const overview = typeof details?.overview === 'string' ? details.overview : ''
   const groups = groupDownloads(links)
   const linkCount = links.length
-  const mirrors = await getDirectMirrors(details?.title ?? details?.name, year, {
+  const chain = await getDownloadMirrors(details?.title ?? details?.name, year, {
     series: parsed.mediaType === 'tv',
+    imdbId: details?.external_ids?.imdb_id ?? null,
   })
+  const mirrors = chain.mirrors
   const countParts = [
     year,
     parsed.mediaType === 'movie' ? 'Movie' : 'Series',
     linkCount > 0 ? `${linkCount} verified ${linkCount === 1 ? 'link' : 'links'}` : '',
-    mirrors.length > 0 ? `${mirrors.length} direct ${mirrors.length === 1 ? 'mirror' : 'mirrors'}` : '',
+    chain.total > 0 ? `${chain.total} direct ${chain.total === 1 ? 'mirror' : 'mirrors'}` : '',
     'No account required',
   ].filter(Boolean)
 
@@ -188,7 +191,7 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
-                NextDrive · 10Gbps
+                {chain.provider ?? 'Direct'} · fastest
               </span>
             </div>
 
@@ -213,9 +216,12 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
                       <span className="font-display text-3xl font-semibold leading-none text-foreground">
                         {mirror.quality}
                       </span>
-                      <span className={badgeClass}>{mirror.sizeText}</span>
+                      <span className="flex flex-wrap justify-end gap-1.5">
+                        <span className={badgeClass}>{mirror.provider}</span>
+                        <span className={badgeClass}>{mirror.sizeText}</span>
+                      </span>
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">NextDrive · fast file server</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{mirror.meta ?? 'Direct mirror'}</p>
                     <span className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-foreground transition-colors duration-300 group-hover:border-primary/50 group-hover:bg-primary group-hover:text-primary-foreground">
                       <Download className="h-4 w-4" aria-hidden="true" />
                       Download
@@ -229,7 +235,10 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
               ))}
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">
-              The mirror opens the host&apos;s landing page; the file then downloads from their 10Gbps
+              {chain.truncated
+                ? `Showing the ${mirrors.length} best of ${chain.total} mirrors — open the title page for the rest. `
+                : ''}
+              The mirror opens the host&apos;s landing page; the file then downloads from their fast
               gateway. Speeds vary with your connection.
             </p>
           </section>

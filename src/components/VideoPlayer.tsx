@@ -71,9 +71,12 @@ const SERVERS: StreamServer[] = [
   {
     id: 'hindi-exclusive',
     name: 'Hindi Exclusive',
-    movie: (_id: string, imdbId?: string) => `https://slast430did.com/play/${imdbId}`,
-    tv: (_id: string, _s: number, _e: number, imdbId?: string) => `https://slast430did.com/play/${imdbId}`,
-    note: 'Hindi only • Exclusive',
+    kind: 'resolver',
+    movie: (id: string, imdbId?: string) =>
+      `/api/hindi-exclusive?type=movie&tmdbId=${id}&imdb=${encodeURIComponent(imdbId || '')}`,
+    tv: (id: string, s: number, e: number, imdbId?: string) =>
+      `/api/hindi-exclusive?type=tv&tmdbId=${id}&season=${s}&episode=${e}&imdb=${encodeURIComponent(imdbId || '')}`,
+    note: 'Hindi • HDPlay4u → HDStream4U auto-failover',
     requiresImdb: true,
     languages: ['hi'],
   },
@@ -207,7 +210,12 @@ export default function VideoPlayer({
     src: string
     mode: 'hls' | 'file' | 'iframe'
     subtitleSrc?: string
+    provider?: string
   } | null>(null)
+  const [hindiSources, setHindiSources] = useState<
+    Array<{ id: string; label: string; url: string }>
+  >([])
+  const [hindiSource, setHindiSource] = useState<'auto' | 'hdplay4u' | 'hdstream4u'>('auto')
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null)
   const [prefs, setPrefs] = useState<PlayerPrefs>(DEFAULT_PLAYER_PREFS)
   const [upNext, setUpNext] = useState(false)
@@ -221,6 +229,7 @@ export default function VideoPlayer({
   const currentServer = SERVERS[serverIndex]
   const isResolver = currentServer.kind === 'resolver'
   const isReanime = currentServer.id === 'reanime'
+  const isHindiExclusive = currentServer.id === 'hindi-exclusive'
 
   useEffect(() => {
     try {
@@ -291,25 +300,55 @@ export default function VideoPlayer({
         : currentServer.movie(tmdbId, imdbId)
     const resolverUrl = isReanime
       ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}lang=${prefs.lang}`
-      : baseUrl
+      : isHindiExclusive
+        ? `${baseUrl}&source=${hindiSource}`
+        : baseUrl
 
     setResolved(null)
     setLoading(true)
     setError(false)
+    if (isHindiExclusive) setHindiSources([])
 
     fetch(resolverUrl, { cache: 'no-store', signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error('Stream resolver failed')
-        return response.json()
-      })
-      .then((data) => {
+      .then(async (response) => {
+        let payload: {
+          url?: unknown
+          mode?: unknown
+          subtitleSrc?: unknown
+          provider?: unknown
+          sources?: unknown
+        } | null = null
+        try {
+          payload = await response.json()
+        } catch {
+          payload = null
+        }
         if (cancelled) return
-        if (!data?.url) throw new Error('No stream returned')
-        const mode = data.mode === 'hls' || data.mode === 'file' ? data.mode : 'iframe'
+        if (isHindiExclusive && Array.isArray(payload?.sources)) {
+          setHindiSources(
+            (payload.sources as Array<{ id?: unknown; label?: unknown; url?: unknown }>)
+              .filter(
+                (source) =>
+                  source &&
+                  typeof source.id === 'string' &&
+                  typeof source.label === 'string' &&
+                  typeof source.url === 'string'
+              )
+              .map((source) => ({
+                id: String(source.id),
+                label: String(source.label),
+                url: String(source.url),
+              }))
+          )
+        }
+        if (!response.ok) throw new Error('Stream resolver failed')
+        if (!payload?.url) throw new Error('No stream returned')
+        const mode = payload.mode === 'hls' || payload.mode === 'file' ? payload.mode : 'iframe'
         setResolved({
-          src: String(data.url),
+          src: String(payload.url),
           mode,
-          subtitleSrc: data.subtitleSrc ? String(data.subtitleSrc) : undefined,
+          subtitleSrc: payload.subtitleSrc ? String(payload.subtitleSrc) : undefined,
+          provider: typeof payload.provider === 'string' ? payload.provider : undefined,
         })
         if (mode !== 'iframe') {
           setLoading(false)
@@ -325,7 +364,7 @@ export default function VideoPlayer({
       cancelled = true
       controller.abort()
     }
-  }, [isResolver, currentServer, serverIndex, tmdbId, imdbId, type, season, episode, seasonName, iframeKey, prefs.lang, isReanime])
+  }, [isResolver, currentServer, serverIndex, tmdbId, imdbId, type, season, episode, seasonName, iframeKey, prefs.lang, isReanime, isHindiExclusive, hindiSource])
 
   useEffect(() => {
     recordPlayback({
@@ -452,6 +491,8 @@ export default function VideoPlayer({
     setResolved(null)
     setLoading(true)
     setError(false)
+    setHindiSource('auto')
+    setHindiSources([])
     setIframeKey(prev => prev + 1)
   }
 
@@ -575,6 +616,26 @@ export default function VideoPlayer({
           <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Playback
           </span>
+          {isHindiExclusive && (
+            <label className="inline-flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Source
+              </span>
+              <select
+                value={hindiSource}
+                aria-label="Hindi Exclusive source"
+                onChange={(event) => {
+                  setHindiSource(event.target.value as typeof hindiSource)
+                  handleRetry()
+                }}
+                className="min-h-9 rounded-full border border-white/15 bg-zinc-900 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <option value="auto">Auto (failover)</option>
+                <option value="hdplay4u">HDPlay4u</option>
+                <option value="hdstream4u">HDStream4U</option>
+              </select>
+            </label>
+          )}
           {isReanime && (
             <div
               role="group"
@@ -669,6 +730,38 @@ export default function VideoPlayer({
             <p className="mb-6 max-w-sm text-sm text-muted-foreground">
               Try another server — content may not be indexed here.
             </p>
+            {isHindiExclusive && (
+              <div className="mb-6 w-full max-w-sm">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Auto mode already tried both hosts — pick one to force a retry:
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {(
+                    [
+                      { id: 'hdplay4u', label: 'HDPlay4u' },
+                      { id: 'hdstream4u', label: 'HDStream4U' },
+                    ] as const
+                  ).map((source) => (
+                    <button
+                      key={source.id}
+                      type="button"
+                      aria-pressed={hindiSource === source.id}
+                      onClick={() => {
+                        setHindiSource(source.id)
+                        handleRetry()
+                      }}
+                      className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        hindiSource === source.id
+                          ? 'border-primary bg-primary text-black'
+                          : 'border-white/20 text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {source.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap justify-center gap-3">
               <button
                 type="button"
