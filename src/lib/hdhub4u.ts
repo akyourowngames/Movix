@@ -3,7 +3,7 @@
 // blocks whose anchors point at the hubdrive.blog / hubcdn.club gateways.
 // Server-only; Next data cache keeps the search+post fetches warm per title.
 
-export type DownloadProvider = 'HubDrive' | 'NextDrive'
+export type DownloadProvider = 'HubDrive' | 'WorldFree4u' | 'KatMovie' | 'NextDrive'
 
 export interface SourceMirror {
   provider: DownloadProvider
