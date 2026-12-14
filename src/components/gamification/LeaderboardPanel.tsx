@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, useReducedMotion } from 'framer-motion'
-import { Clock3, Flame, RefreshCw, Trophy } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock3, Flame, RefreshCw, Trophy } from 'lucide-react'
 import { useLanguage } from '@/components/LanguageProvider'
 import {
   istWeekStartUtc,
@@ -12,13 +12,15 @@ import {
   type LeaderboardScope,
 } from '@/lib/gamification'
 
-const PROMOTION_CUTOFF = 10
-const SAFETY_CUTOFF = 30
-const BOARD_SIZE = 50
+// Cohorts are capped at 10 users, so zones are division-relative.
+const DIVISION_SIZE = 10
+const PROMOTION_CUTOFF = 3
+const SAFETY_CUTOFF = 7
 
 export interface LeaderboardPanelProps {
   scope: LeaderboardScope
   onScopeChange: (scope: LeaderboardScope) => void
+  onDivisionChange: (division: number) => void
   payload: LeaderboardPayload | null
   level: number | null
   loading: boolean
@@ -47,6 +49,7 @@ const zoneLabel = (rank: number) =>
 export const LeaderboardPanel = ({
   scope,
   onScopeChange,
+  onDivisionChange,
   payload,
   level,
   loading,
@@ -65,7 +68,7 @@ export const LeaderboardPanel = ({
   const title = level ? levelTitle(level) : null
   const marker =
     me !== null
-      ? Math.min(100, Math.max(0, ((me.rank - 1) / BOARD_SIZE) * 100))
+      ? Math.min(100, Math.max(0, ((me.rank - 0.5) / DIVISION_SIZE) * 100))
       : null
   const meOutside = Boolean(me && rows.length > 0 && !rows.some((row) => row.rank === me.rank))
 
@@ -119,17 +122,52 @@ export const LeaderboardPanel = ({
         </div>
       </div>
 
+      {/* Division switcher */}
+      {payload && payload.division_count > 0 && (
+        <div className="flex items-center justify-center gap-2 text-xs font-semibold">
+          <button
+            type="button"
+            aria-label={l('Previous division', 'पिछला डिवीजन')}
+            disabled={payload.division <= 1}
+            onClick={() => onDivisionChange(payload.division - 1)}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/70 transition-colors hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 tabular-nums">
+            {l(
+              `Division ${payload.division} of ${payload.division_count}`,
+              `डिवीजन ${payload.division} / ${payload.division_count}`
+            )}
+            {signedIn && payload.your_division === payload.division && (
+              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] uppercase tracking-wide text-primary">
+                {l('You', 'आप')}
+              </span>
+            )}
+          </span>
+          <button
+            type="button"
+            aria-label={l('Next division', 'अगला डिवीजन')}
+            disabled={payload.division >= payload.division_count}
+            onClick={() => onDivisionChange(payload.division + 1)}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/70 transition-colors hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Zones */}
       <div>
         <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-          <span>{l('Promotion 1–10', 'प्रमोशन 1–10')}</span>
-          <span>{l('Safety 11–30', 'सेफ्टी 11–30')}</span>
-          <span>{l('Demotion 31+', 'डिमोशन 31+')}</span>
+          <span>{l('Promotion 1–3', 'प्रमोशन 1–3')}</span>
+          <span>{l('Safety 4–7', 'सेफ्टी 4–7')}</span>
+          <span>{l('Demotion 8–10', 'डिमोशन 8–10')}</span>
         </div>
         <div className="relative mt-1.5 h-2.5 overflow-hidden rounded-full">
-          <div className="absolute inset-y-0 left-0 w-[20%] bg-primary/70" />
-          <div className="absolute inset-y-0 left-[20%] w-[40%] bg-emerald-500/45" />
-          <div className="absolute inset-y-0 left-[60%] right-0 bg-accent/45" />
+          <div className="absolute inset-y-0 left-0 w-[30%] bg-primary/70" />
+          <div className="absolute inset-y-0 left-[30%] w-[40%] bg-emerald-500/45" />
+          <div className="absolute inset-y-0 left-[70%] right-0 bg-accent/45" />
           {marker !== null && (
             <div
               aria-hidden="true"

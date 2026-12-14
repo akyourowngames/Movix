@@ -71,6 +71,7 @@ export const LeaderboardSheet = ({ open, onClose }: { open: boolean; onClose: ()
             <LeaderboardPanel
               scope={board.scope}
               onScopeChange={board.setScope}
+              onDivisionChange={board.setDivision}
               payload={board.payload}
               level={board.level}
               loading={board.loading}

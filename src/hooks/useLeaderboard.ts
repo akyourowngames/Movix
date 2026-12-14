@@ -10,6 +10,7 @@ import type {
 
 export const useLeaderboard = (active: boolean, signedIn: boolean) => {
   const [scope, setScope] = useState<LeaderboardScope>('weekly')
+  const [division, setDivision] = useState<number | null>(null)
   const [payload, setPayload] = useState<LeaderboardPayload | null>(null)
   const [level, setLevel] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
@@ -17,7 +18,7 @@ export const useLeaderboard = (active: boolean, signedIn: boolean) => {
   const autoSwitched = useRef(false)
 
   const load = useCallback(
-    async (nextScope: LeaderboardScope) => {
+    async (nextScope: LeaderboardScope, nextDivision: number | null) => {
       setLoading(true)
       setError(false)
       try {
@@ -27,6 +28,7 @@ export const useLeaderboard = (active: boolean, signedIn: boolean) => {
         const boardRes = await supabase.rpc('gamification_leaderboard', {
           p_scope: nextScope,
           p_limit: 50,
+          p_division: nextDivision,
         })
         if (boardRes.error) throw new Error(boardRes.error.message)
         const data = boardRes.data as unknown as LeaderboardPayload
@@ -61,12 +63,12 @@ export const useLeaderboard = (active: boolean, signedIn: boolean) => {
 
   useEffect(() => {
     if (!active) return
-    void load(scope)
-  }, [active, scope, load])
+    void load(scope, division)
+  }, [active, scope, division, load])
 
   const reload = useCallback(() => {
-    void load(scope)
-  }, [load, scope])
+    void load(scope, division)
+  }, [load, scope, division])
 
-  return { scope, setScope, payload, level, loading, error, reload }
+  return { scope, setScope, division, setDivision, payload, level, loading, error, reload }
 }

@@ -483,4 +483,8 @@ export interface LeaderboardPayload {
   rows: LeaderboardEntry[]
   me: { rank: number; xp: number } | null
   viewer_signed_in: boolean
+  division: number
+  division_count: number
+  division_size: number
+  your_division: number | null
 }
