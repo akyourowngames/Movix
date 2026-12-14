@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { initializeSupabase } from '@/lib/supabase/client'
-import type { GamificationProfile } from '@/lib/gamification'
+import { WATCH_XP_EVENT, type GamificationProfile, type HeartbeatResponse } from '@/lib/gamification'
 
 export const useGamification = (userId: string | null | undefined) => {
   const [data, setData] = useState<GamificationProfile | null>(null)
@@ -10,35 +10,38 @@ export const useGamification = (userId: string | null | undefined) => {
   const [error, setError] = useState<string | null>(null)
   const mountedRef = useRef(true)
 
-  const refresh = useCallback(async () => {
-    if (!userId) {
-      setData(null)
-      setError(null)
-      return
-    }
+  const refresh = useCallback(
+    async (silent = false) => {
+      if (!userId) {
+        setData(null)
+        setError(null)
+        return
+      }
 
-    setLoading(true)
-    setError(null)
-    try {
-      const client = await initializeSupabase()
-      if (!client) {
-        setError('not_configured')
-        return
+      if (!silent) setLoading(true)
+      setError(null)
+      try {
+        const client = await initializeSupabase()
+        if (!client) {
+          setError('not_configured')
+          return
+        }
+        const { data: payload, error: rpcError } = await client.rpc('gamification_profile')
+        if (rpcError) {
+          if (mountedRef.current) setError(rpcError.message)
+          return
+        }
+        if (mountedRef.current) {
+          setData(payload as unknown as GamificationProfile)
+        }
+      } catch {
+        if (mountedRef.current) setError('request_failed')
+      } finally {
+        if (mountedRef.current && !silent) setLoading(false)
       }
-      const { data: payload, error: rpcError } = await client.rpc('gamification_profile')
-      if (rpcError) {
-        if (mountedRef.current) setError(rpcError.message)
-        return
-      }
-      if (mountedRef.current) {
-        setData(payload as unknown as GamificationProfile)
-      }
-    } catch {
-      if (mountedRef.current) setError('request_failed')
-    } finally {
-      if (mountedRef.current) setLoading(false)
-    }
-  }, [userId])
+    },
+    [userId]
+  )
 
   useEffect(() => {
     mountedRef.current = true
@@ -52,10 +55,44 @@ export const useGamification = (userId: string | null | undefined) => {
   useEffect(() => {
     if (!userId) return
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh()
+      if (document.visibilityState === 'visible') void refresh(true)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [userId, refresh])
+
+  // Live updates from this tab's heartbeats keep XP/level/streak numbers
+  // moving during playback without a refetch; a slow poll covers other tabs.
+  useEffect(() => {
+    if (!userId) return
+    const onBeat = (event: Event) => {
+      const beat = (event as CustomEvent<HeartbeatResponse>).detail
+      if (!beat || typeof beat.xp !== 'number') return
+      setData((previous) => {
+        if (!previous) return previous
+        return {
+          ...previous,
+          xp: beat.xp ?? previous.xp,
+          level: beat.level ?? previous.level,
+          next_level_xp: beat.next_level_xp ?? previous.next_level_xp,
+          current_streak: beat.current_streak ?? previous.current_streak,
+          longest_streak: beat.longest_streak ?? previous.longest_streak,
+          titles_completed: beat.titles_completed ?? previous.titles_completed,
+          watched_today: beat.streak_incremented ? true : previous.watched_today,
+        }
+      })
+      if (beat.achievements_unlocked?.length || beat.level_up || beat.title_completed) {
+        void refresh(true)
+      }
+    }
+    window.addEventListener(WATCH_XP_EVENT, onBeat)
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh(true)
+    }, 60_000)
+    return () => {
+      window.removeEventListener(WATCH_XP_EVENT, onBeat)
+      window.clearInterval(timer)
+    }
   }, [userId, refresh])
 
   return { data, loading, error, refresh }

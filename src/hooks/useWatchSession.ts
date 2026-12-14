@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   HEARTBEAT_CADENCE_MS,
   PRESENCE_HEARTBEAT_CADENCE_MS,
+  WATCH_XP_EVENT,
   type HeartbeatResponse,
   type MediaKind,
   type Verification,
@@ -170,6 +171,7 @@ export const useWatchSession = ({ video, target, enabled, onBeat }: UseWatchSess
       const data: HeartbeatResponse = await response.json()
       setLastBeat(data)
       optionsRef.current.onBeat?.(data)
+      window.dispatchEvent(new CustomEvent<HeartbeatResponse>(WATCH_XP_EVENT, { detail: data }))
 
       if (data.session_expired) {
         sessionIdRef.current = null

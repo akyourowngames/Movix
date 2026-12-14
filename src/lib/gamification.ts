@@ -6,19 +6,22 @@
  */
 
 export const XP_SECONDS_PER_POINT = 120
-export const PRESENCE_XP_SECONDS_PER_POINT = 180
+export const PRESENCE_XP_SECONDS_PER_POINT = 60
 export const MAX_BEAT_CREDIT_SECONDS = 120
 export const PRESENCE_MAX_BEAT_CREDIT_SECONDS = 60
 export const HEARTBEAT_MIN_GAP_SECONDS = 8
 export const HEARTBEAT_REGRESSION_TOLERANCE_SECONDS = 8
 export const COMPLETION_RATIO = 0.9
 export const DAILY_XP_CAP = 240
-export const PRESENCE_DAILY_XP_CAP = 30
+export const PRESENCE_DAILY_XP_CAP = 120
 export const PRESENCE_DAILY_CREDIT_CAP_SECONDS = 7200
 export const DAILY_CREDIT_CAP_SECONDS = 28800
 export const HEARTBEAT_CADENCE_MS = 30_000
 export const PRESENCE_HEARTBEAT_CADENCE_MS = 60_000
 export const MIN_STREAK_SECONDS = 60
+
+/** Window event carrying each heartbeat's HeartbeatResponse so XP/streak UI updates live. */
+export const WATCH_XP_EVENT = 'movix:xp-beat'
 
 export type MediaKind = 'movie' | 'tv'
 export type Verification = 'hls' | 'iframe_presence'
