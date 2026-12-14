@@ -154,9 +154,12 @@ const resolveUncached = async (options: {
     wantStream ? findHdstream4u(imdbId, title, year) : Promise.resolve(null),
   ])
 
+  // HDStream4U's embed is a bare player page (turboembed); HDPlay4u serves its
+  // full site inside the iframe. Prefer the clean player for movies when both
+  // are live, but keep HDPlay4u as the always-available host.
   const sources: HindiExclusiveSource[] = []
-  if (play) sources.push(play)
   if (stream) sources.push(stream)
+  if (play) sources.push(play)
   if (sources.length === 0) return null
 
   const preferredId =
