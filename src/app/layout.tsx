@@ -14,7 +14,6 @@ import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
 import WhatsNewDialog from '@/components/WhatsNewDialog'
 import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
-import SmoothScrollProvider from '@/components/effects/SmoothScrollProvider'
 import { SidebarProvider } from '@/components/navigation/SidebarProvider'
 import AppSidebar from '@/components/navigation/AppSidebar'
 import {
@@ -126,8 +125,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd) }}
         />
       </head>
-      <body className={`${inter.variable} ${geistMono.variable} noise-overlay font-sans antialiased bg-background text-foreground min-h-screen selection:bg-primary/30 selection:text-white`}>
-        <SmoothScrollProvider>
+      <body className={`${inter.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground min-h-screen selection:bg-primary/30 selection:text-white`}>
         <LanguageProvider>
           <AuthProvider>
             <ToastProvider>
@@ -160,7 +158,6 @@ export default function RootLayout({
             </ToastProvider>
           </AuthProvider>
         </LanguageProvider>
-        </SmoothScrollProvider>
       </body>
     </html>
   )
