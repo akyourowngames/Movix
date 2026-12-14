@@ -2,10 +2,11 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { AlertTriangle, ArrowLeft, HardDrive } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Download, HardDrive, Zap } from 'lucide-react'
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import { getImageUrl } from '@/lib/catalog'
 import { getTitleDownloads, groupDownloads, type DownloadMediaType } from '@/lib/downloads'
+import { getDirectMirrors } from '@/lib/nextdrive'
 import { isSupabaseConfigured } from '@/lib/supabase/server'
 import DownloadLinkButton from './DownloadLinkButton'
 import ReportLinkButton from './ReportLinkButton'
@@ -103,6 +104,14 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
   const overview = typeof details?.overview === 'string' ? details.overview : ''
   const groups = groupDownloads(links)
   const linkCount = links.length
+  const mirrors = await getDirectMirrors(details?.title ?? details?.name, year)
+  const countParts = [
+    year,
+    parsed.mediaType === 'movie' ? 'Movie' : 'Series',
+    linkCount > 0 ? `${linkCount} verified ${linkCount === 1 ? 'link' : 'links'}` : '',
+    mirrors.length > 0 ? `${mirrors.length} direct ${mirrors.length === 1 ? 'mirror' : 'mirrors'}` : '',
+    'No account required',
+  ].filter(Boolean)
 
   return (
     <main className="min-h-screen bg-background pb-24 pt-24">
@@ -141,9 +150,7 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
               {name}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {[year, parsed.mediaType === 'movie' ? 'Movie' : 'Series', `${linkCount} verified ${linkCount === 1 ? 'link' : 'links'}`, 'No account required']
-                .filter(Boolean)
-                .join(' · ')}
+              {countParts.join(' · ')}
             </p>
             {overview && (
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
@@ -163,7 +170,70 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
           </div>
         )}
 
-        {groups.length === 0 ? (
+        {mirrors.length > 0 && (
+          <section aria-labelledby="direct-mirrors-heading" className="mt-10">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                  Direct mirrors
+                </p>
+                <h2 id="direct-mirrors-heading" className="mt-2 font-display text-2xl text-foreground">
+                  Instant download
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Served straight from the 10Gbps file server — one hop, no account.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
+                NextDrive · 10Gbps
+              </span>
+            </div>
+
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {mirrors.map((mirror, index) => (
+                <li
+                  key={mirror.url}
+                  className="download-mirror-card"
+                  style={{ animationDelay: `${Math.min(index * 70, 420)}ms` }}
+                >
+                  <a
+                    href={mirror.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-card/60 p-5 transition-[transform,border-color,background-color] duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card/80"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                    />
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-display text-3xl font-semibold leading-none text-foreground">
+                        {mirror.quality}
+                      </span>
+                      <span className={badgeClass}>{mirror.sizeText}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">NextDrive · fast file server</p>
+                    <span className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-foreground transition-colors duration-300 group-hover:border-primary/50 group-hover:bg-primary group-hover:text-primary-foreground">
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      Download
+                      <ArrowRight
+                        className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">
+              The mirror opens the host&apos;s landing page; the file then downloads from their 10Gbps
+              gateway. Speeds vary with your connection.
+            </p>
+          </section>
+        )}
+
+        {groups.length === 0 && mirrors.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center">
             <HardDrive className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
             <h2 className="mt-4 font-display text-2xl text-foreground">No verified downloads yet</h2>
