@@ -40,12 +40,15 @@ interface SeasonSelectorProps {
   showTitle: string
   isAnime?: boolean
   initialServerId?: string
+  /** From /tv/:id/season/:n path routes (crawlable season URLs). */
+  initialSeason?: number
+  initialEpisode?: number
 }
 
 const episodeCache = new Map<string, Episode[]>()
 
 
-export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isAnime = false, initialServerId }: SeasonSelectorProps) {
+export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isAnime = false, initialServerId, initialSeason, initialEpisode }: SeasonSelectorProps) {
   // Filter out season 0 (specials) and sort
   const validSeasons = seasons
     .filter(s => s.season_number > 0)
@@ -163,13 +166,13 @@ export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isA
     setActiveSeason(nextSeason.season_number)
   }
 
-  // Resume last episode (URL params win, then cloud playback)
+  // Resume last episode (path props win, then URL params, then cloud playback)
   useEffect(() => {
     if (resumeResolved.current) return
 
     const params = new URLSearchParams(window.location.search)
-    const seasonParam = Number(params.get('s'))
-    const episodeParam = Number(params.get('e'))
+    const seasonParam = initialSeason ?? Number(params.get('s'))
+    const episodeParam = initialEpisode ?? Number(params.get('e'))
 
     if (Number.isFinite(seasonParam) && seasonParam > 0) {
       resumeResolved.current = true
@@ -207,6 +210,13 @@ export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isA
       cancelled = true
     }
   }, [tmdbId, authLoading, user])
+
+  // Keep a shareable ?s=&e= URL once a non-default season/episode is picked.
+  useEffect(() => {
+    if (selectedSeason < 1 || (selectedSeason === 1 && selectedEpisode <= 1)) return
+    const query = `s=${selectedSeason}${selectedEpisode > 1 ? `&e=${selectedEpisode}` : ''}`
+    window.history.replaceState(null, '', `/tv/${tmdbId}?${query}`)
+  }, [selectedSeason, selectedEpisode, tmdbId])
 
   // Fetch episodes when season changes
   useEffect(() => {

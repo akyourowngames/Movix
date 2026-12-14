@@ -210,9 +210,20 @@ export const getPopularShows = async (page: number = 1) => {
   }
 }
 
+// TMDB collection (franchise) details for evergreen collection pages.
+export const getCollectionDetails = async (id: string) => {
+  if (!/^\d{1,9}$/.test(id)) return null
+  const res = await fetchTMDB(`${BASE}/collection/${id}?api_key=${KEY}`, 86400)
+  if (!res || !res.ok) return null
+  try {
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
 // Movies by genre (Hindi only)
-export const getMoviesByGenre = async (genreId: string) => {
-  if (!/^\d{1,5}$/.test(genreId)) throw new Error('Invalid genre identifier')
+export const getMoviesByGenre = async (genreId: string) => {  if (!/^\d{1,5}$/.test(genreId)) throw new Error('Invalid genre identifier')
 
   const res = await fetchTMDB(
     `${BASE}/discover/movie?api_key=${KEY}&with_genres=${genreId}&with_original_language=hi&sort_by=popularity.desc&page=1`,
@@ -412,6 +423,8 @@ const DISCOVER_KEYS = [
   'primary_release_date.lte',
   'first_air_date.gte',
   'first_air_date.lte',
+  'primary_release_year',
+  'first_air_date_year',
   'vote_count.gte',
   'vote_count.lte',
   'vote_average.gte',

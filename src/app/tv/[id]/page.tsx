@@ -72,7 +72,7 @@ export async function generateMetadata({
   }
 }
 
-export default async function TVPage({ params, searchParams }: { params: { id: string }; searchParams?: { server?: string | string[] } }) {
+export default async function TVPage({ params, searchParams }: { params: { id: string }; searchParams?: { server?: string | string[]; season?: string | string[]; episode?: string | string[] } }) {
     const show = await getTVDetails(params.id)
 
     const cast = show.credits?.cast?.slice(0, 6) || []
@@ -339,6 +339,12 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
             seasons={seasonsForUi}
             showTitle={show.name}
             isAnime={isAnime}
+            initialSeason={
+              Number.parseInt(String(searchParams?.season ?? ''), 10) || undefined
+            }
+            initialEpisode={
+              Number.parseInt(String(searchParams?.episode ?? ''), 10) || undefined
+            }
             initialServerId={typeof searchParams?.server === 'string' ? searchParams.server : undefined}
           />
         </div>

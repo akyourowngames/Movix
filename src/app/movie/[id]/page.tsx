@@ -6,9 +6,10 @@ import PlayerGate from '@/components/auth/PlayerGate'
 import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import TrailerButton from '@/components/TrailerButton'
 import TrackView from '@/components/TrackView'
-import { Star, Clock, Calendar, Users, Play, Download } from 'lucide-react'
+import { Star, Clock, Calendar, Users, Play, Download, Layers } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { genreByTmdbId, genrePath } from '@/lib/genres'
 import { SITE_NAME, SITE_URL, absoluteUrl, serializeJsonLd } from '@/lib/site'
 import {
   pickTrailers,
@@ -79,6 +80,9 @@ export default async function MoviePage({ params, searchParams }: { params: { id
     const similar = movie.similar?.results?.slice(0, 6) || []
     const trailers = pickTrailers(movie.videos)
     const primaryTrailer = pickPrimaryTrailer(trailers, 'en')
+    const franchise = (movie as {
+      belongs_to_collection?: { id: number; name: string } | null
+    }).belongs_to_collection
 
     interface Genre {
       id: number
@@ -259,14 +263,25 @@ export default async function MoviePage({ params, searchParams }: { params: { id
             </div>
 
             <div className="flex gap-2 flex-wrap">
-              {movie.genres?.map((genre: Genre) => (
-                <span
-                  key={genre.id}
-                  className="px-3 py-1 bg-white/10 rounded-full text-sm backdrop-blur-sm"
-                >
-                  {genre.name}
-                </span>
-              ))}
+              {movie.genres?.map((genre: Genre) => {
+                const linkedGenre = genreByTmdbId(genre.id)
+                return linkedGenre ? (
+                  <Link
+                    key={genre.id}
+                    href={genrePath(linkedGenre)}
+                    className="px-3 py-1 bg-white/10 rounded-full text-sm backdrop-blur-sm transition-colors hover:bg-white/20"
+                  >
+                    {genre.name}
+                  </Link>
+                ) : (
+                  <span
+                    key={genre.id}
+                    className="px-3 py-1 bg-white/10 rounded-full text-sm backdrop-blur-sm"
+                  >
+                    {genre.name}
+                  </span>
+                )
+              })}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -293,6 +308,17 @@ export default async function MoviePage({ params, searchParams }: { params: { id
                 backdropPath={movie.backdrop_path}
               />
             </div>
+
+            {franchise && (
+              <Link
+                href={`/collection/${franchise.id}`}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white/85 transition-colors hover:border-primary/40 hover:bg-white/[0.06]"
+              >
+                <Layers className="h-4 w-4 text-primary" aria-hidden="true" />
+                Part of <strong className="font-semibold text-white">{franchise.name}</strong>
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
 
             {movie.overview ? (
               <p className="text-white/80 leading-relaxed text-sm md:text-base">{movie.overview}</p>

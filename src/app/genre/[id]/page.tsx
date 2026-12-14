@@ -1,31 +1,24 @@
 import type { Metadata } from 'next'
 import { getImageUrl } from '@/lib/catalog'
+import { genreByKey, genrePath } from '@/lib/genres'
 import { getMoviesByGenre } from '@/lib/tmdb'
 import Link from 'next/link'
 import { Film, Star } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { SITE_NAME, absoluteUrl, serializeJsonLd } from '@/lib/site'
 
-const GENRES: Record<string, { name: string; hindi: string }> = {
-  '28': { name: 'Action', hindi: 'एक्शन' },
-  '18': { name: 'Drama', hindi: 'ड्रामा' },
-  '35': { name: 'Comedy', hindi: 'कॉमेडी' },
-  '53': { name: 'Thriller', hindi: 'थ्रिलर' },
-  '10749': { name: 'Romance', hindi: 'रोमांस' },
-  '27': { name: 'Horror', hindi: 'हॉरर' },
-}
-
 export async function generateMetadata({
   params,
 }: {
   params: { id: string }
 }): Promise<Metadata> {
-  const genre = GENRES[params.id]
+  const genre = genreByKey(params.id)
 
   if (!genre) {
     return { title: 'Genre not found', robots: { index: false, follow: false } }
   }
 
+  const canonical = genrePath(genre)
   const title = `${genre.name} Movies — Watch Online`
   const description = `Browse the best ${genre.name.toLowerCase()} movies on ${SITE_NAME}. Ratings, posters and quick access to details and streaming options.`
 
@@ -33,11 +26,11 @@ export async function generateMetadata({
     title,
     description,
     keywords: [`${genre.name} movies`, 'watch online', SITE_NAME],
-    alternates: { canonical: `/genre/${params.id}` },
+    alternates: { canonical },
     openGraph: {
       title,
       description,
-      url: `/genre/${params.id}`,
+      url: canonical,
       siteName: SITE_NAME,
       type: 'website',
     },
@@ -46,13 +39,13 @@ export async function generateMetadata({
 }
 
 export default async function GenrePage({ params }: { params: { id: string } }) {
-  const genre = GENRES[params.id]
-  
+  const genre = genreByKey(params.id)
+
   if (!genre) {
     notFound()
   }
 
-  const data = await getMoviesByGenre(params.id)
+  const data = await getMoviesByGenre(genre.id)
   const movies = data.results || []
 
   interface MovieItem {
@@ -69,7 +62,7 @@ export default async function GenrePage({ params }: { params: { id: string } }) 
       {
         '@type': 'CollectionPage',
         name: `${genre.name} Movies`,
-        url: absoluteUrl(`/genre/${params.id}`),
+        url: absoluteUrl(genrePath(genre)),
         description: `Browse ${genre.name} movies on ${SITE_NAME}.`,
         mainEntity: {
           '@type': 'ItemList',
@@ -90,7 +83,7 @@ export default async function GenrePage({ params }: { params: { id: string } }) 
             '@type': 'ListItem',
             position: 2,
             name: `${genre.name} movies`,
-            item: absoluteUrl(`/genre/${params.id}`),
+            item: absoluteUrl(genrePath(genre)),
           },
         ],
       },
