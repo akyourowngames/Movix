@@ -104,7 +104,9 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
   const overview = typeof details?.overview === 'string' ? details.overview : ''
   const groups = groupDownloads(links)
   const linkCount = links.length
-  const mirrors = await getDirectMirrors(details?.title ?? details?.name, year)
+  const mirrors = await getDirectMirrors(details?.title ?? details?.name, year, {
+    series: parsed.mediaType === 'tv',
+  })
   const countParts = [
     year,
     parsed.mediaType === 'movie' ? 'Movie' : 'Series',

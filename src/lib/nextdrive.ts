@@ -139,16 +139,27 @@ const postCandidates = (searchHtml: string, origin: string): string[] => {
   return Array.from(urls)
 }
 
-const pickPostUrls = (candidates: string[], slug: string, year: string): string[] => {
+const pickPostUrls = (
+  candidates: string[],
+  slug: string,
+  year: string,
+  series: boolean
+): string[] => {
   const scored = candidates
     .map((url) => {
       const path = normalizeForMatch(new URL(url).pathname)
-      const hasSlug = path.includes(slug)
+      const tail = path.replace(/^\d+-/, '')
+      // Slug must sit at the start of the post slug ("bigg-boss-2026-…"), not
+      // anywhere in it — otherwise "Bigg Boss" also matches "Bigg Boss Telugu".
+      const hasSlug = tail === slug || tail.startsWith(`${slug}-`)
       const hasYear = year ? path.includes(`-${year}`) : false
-      return { url, score: (hasSlug ? 2 : 0) + (hasYear ? 1 : 0) }
+      const postId = Number.parseInt(path, 10) || 0
+      return { url, postId, hasSlug, hasYear, score: (hasSlug ? 2 : 0) + (hasYear ? 1 : 0) }
     })
-    .filter((entry) => entry.score >= 2 && (!year || entry.score >= 3))
-    .sort((a, b) => b.score - a.score)
+    // Movies need the release year; series post paths carry the *season* year,
+    // so newer seasons of an old show would never match TMDB's first-air year.
+    .filter((entry) => entry.hasSlug && (series || !year || entry.hasYear))
+    .sort((a, b) => b.score - a.score || b.postId - a.postId)
   return scored.slice(0, MAX_POSTS_TRIED).map((entry) => entry.url)
 }
 
@@ -157,7 +168,8 @@ const mirrorsFromPost = (postHtml: string): DirectMirror[] => {
   const seen = new Set<string>()
   const mirrors: DirectMirror[] = []
   for (const row of rows) {
-    if (!/^https?:\/\/nexdrive\.you\//i.test(row.url) || seen.has(row.url)) continue
+    // The provider rotates TLDs (nexdrive.you, nexdrive.bet, ...).
+    if (!/^https?:\/\/nexdrive\.[a-z]{2,}\//i.test(row.url) || seen.has(row.url)) continue
     seen.add(row.url)
     mirrors.push({
       quality: row.quality,
@@ -171,7 +183,11 @@ const mirrorsFromPost = (postHtml: string): DirectMirror[] => {
   )
 }
 
-const resolveMirrors = async (name: string, year: string): Promise<DirectMirror[]> => {
+const resolveMirrors = async (
+  name: string,
+  year: string,
+  series: boolean
+): Promise<DirectMirror[]> => {
   const slug = normalizeForMatch(name)
   if (!slug) return []
 
@@ -179,7 +195,7 @@ const resolveMirrors = async (name: string, year: string): Promise<DirectMirror[
     const searchHtml = await fetchHtml(searchUrl(origin, name))
     if (!searchHtml) continue
 
-    for (const postUrl of pickPostUrls(postCandidates(searchHtml, origin), slug, year)) {
+    for (const postUrl of pickPostUrls(postCandidates(searchHtml, origin), slug, year, series)) {
       const postHtml = await fetchHtml(postUrl)
       if (!postHtml) continue
       const mirrors = mirrorsFromPost(postHtml)
@@ -192,12 +208,16 @@ const resolveMirrors = async (name: string, year: string): Promise<DirectMirror[
 /** Safe for page rendering: resolves to [] on timeout or any failure. */
 export const getDirectMirrors = async (
   name: string | null | undefined,
-  year: string | number | null | undefined
+  year: string | number | null | undefined,
+  options: { series?: boolean } = {}
 ): Promise<DirectMirror[]> => {
   const title = (name ?? '').trim()
   if (title.length < 2) return []
   const deadline = new Promise<DirectMirror[]>((resolve) => {
     setTimeout(() => resolve([]), RESOLVE_DEADLINE_MS)
   })
-  return Promise.race([resolveMirrors(title, String(year ?? '').slice(0, 4)), deadline])
+  return Promise.race([
+    resolveMirrors(title, String(year ?? '').slice(0, 4), Boolean(options.series)),
+    deadline,
+  ])
 }
