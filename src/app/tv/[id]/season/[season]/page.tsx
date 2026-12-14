@@ -3,6 +3,10 @@ import { notFound } from 'next/navigation'
 import { getTVDetails } from '@/lib/tmdb'
 import TVPage from '../../page'
 
+// Dynamic so unknown seasons return a real 404 status instead of a cached
+// not-found body served as 200 by on-demand static generation.
+export const dynamic = 'force-dynamic'
+
 interface SeasonRouteParams {
   id: string
   season: string
