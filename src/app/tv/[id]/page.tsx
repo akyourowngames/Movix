@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { getTVDetails } from '@/lib/tmdb'
 import { getAnimeSeasons } from '@/lib/animeSeasons'
 import { getImageUrl } from '@/lib/catalog'
-import { Star, Calendar, Users, Tv, Play } from 'lucide-react'
+import { Star, Calendar, Users, Tv, Play, Download } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import SeasonSelector from './SeasonSelector'
@@ -278,6 +278,14 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
                 <span className="lang-en">Watch Now</span>
                 <span className="lang-hi">अभी देखें</span>
               </a>
+              <Link
+                href={`/downloads/tv/${params.id}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-5 text-sm font-bold text-white transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <Download className="h-4 w-4" />
+                <span className="lang-en">Download</span>
+                <span className="lang-hi">डाउनलोड</span>
+              </Link>
               <TrailerButton trailers={trailers} title={show.name} />
             </div>
 

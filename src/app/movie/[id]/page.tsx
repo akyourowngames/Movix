@@ -6,7 +6,7 @@ import PlayerGate from '@/components/auth/PlayerGate'
 import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import TrailerButton from '@/components/TrailerButton'
 import TrackView from '@/components/TrackView'
-import { Star, Clock, Calendar, Users, Play } from 'lucide-react'
+import { Star, Clock, Calendar, Users, Play, Download } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { SITE_NAME, SITE_URL, absoluteUrl, serializeJsonLd } from '@/lib/site'
@@ -278,6 +278,14 @@ export default async function MoviePage({ params, searchParams }: { params: { id
                 <span className="lang-en">Watch Now</span>
                 <span className="lang-hi">अभी देखें</span>
               </a>
+              <Link
+                href={`/downloads/movie/${params.id}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-5 text-sm font-bold text-white transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <Download className="h-4 w-4" />
+                <span className="lang-en">Download</span>
+                <span className="lang-hi">डाउनलोड</span>
+              </Link>
               <TrailerButton trailers={trailers} title={movie.title} />
               <WatchPartyLauncher
                 movieId={params.id}
