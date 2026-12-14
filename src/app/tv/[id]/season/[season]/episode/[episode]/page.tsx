@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation'
 import { getTVDetails } from '@/lib/tmdb'
 import TVPage from '../../../../page'
 
-// Dynamic so unknown episodes return a real 404 status instead of a cached
-// not-found body served as 200 by on-demand static generation.
-export const dynamic = 'force-dynamic'
+// Invalid episodes render the not-found page with noindex (Next streams the
+// status before notFound() resolves); valid pages stay ISR-cached.
+export const revalidate = 3600
 
 interface EpisodeRouteParams {
   id: string
