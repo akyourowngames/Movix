@@ -164,10 +164,6 @@ html.lenis {
 }
 
 /* Doomsday pre-release takeover */
-@keyframes doom-kenburns {
-  from { transform: scale(1.02); }
-  to { transform: scale(1.06); }
-}
 
 .watch-party-stage:fullscreen {
   position: relative;

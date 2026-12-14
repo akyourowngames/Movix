@@ -125,7 +125,7 @@ export default function DoomsdayTakeover({ variant = 'home' }: DoomsdayTakeoverP
           fill
           priority
           sizes="100vw"
-          className="object-cover object-[66%_center] brightness-110 animate-[doom-kenburns_40s_ease-in-out_infinite_alternate]"
+          className="object-cover object-[66%_center]"
         />
       </div>
 
