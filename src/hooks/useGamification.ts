@@ -51,6 +51,29 @@ export const useGamification = (userId: string | null | undefined) => {
     }
   }, [refresh])
 
+  // Seed from the last known profile so XP/level don't flash from zero.
+  useEffect(() => {
+    if (!userId) return
+    try {
+      const raw = localStorage.getItem(`movix:gamification:${userId}`)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as GamificationProfile
+      if (parsed && typeof parsed.xp === 'number') setData(parsed)
+    } catch {
+      // Caching is best-effort.
+    }
+  }, [userId])
+
+  // Keep the cache warm with every refresh and heartbeat merge.
+  useEffect(() => {
+    if (!userId || !data) return
+    try {
+      localStorage.setItem(`movix:gamification:${userId}`, JSON.stringify(data))
+    } catch {
+      // Caching is best-effort.
+    }
+  }, [userId, data])
+
   // XP earned during a watch session arrives while this tab was hidden.
   useEffect(() => {
     if (!userId) return

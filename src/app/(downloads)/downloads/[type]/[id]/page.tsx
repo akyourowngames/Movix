@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -12,7 +13,9 @@ import DownloadLinkButton from './DownloadLinkButton'
 import DownloadProviders from './DownloadProviders'
 import ReportLinkButton from './ReportLinkButton'
 
-export const dynamic = 'force-dynamic'
+// Fully cacheable: nothing on this page is user-specific. ISR keeps visits
+// instant and lets the four provider fetches stay behind the data cache.
+export const revalidate = 21_600
 
 type RouteParams = { type: string; id: string }
 
@@ -92,6 +95,97 @@ const formatDate = (value: string | null) => {
 const badgeClass =
   'inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground'
 
+interface ProviderSectionProps {
+  name: string | null | undefined
+  year: string
+  series: boolean
+  imdbId: string | null
+  groupsEmpty: boolean
+  backHref: string
+}
+
+// Streamed behind Suspense: the page shell paints immediately, provider
+// resolution (four live sources) fills in when it lands.
+async function ProviderSection({
+  name,
+  year,
+  series,
+  imdbId,
+  groupsEmpty,
+  backHref,
+}: ProviderSectionProps) {
+  const panels = await getDownloadProviders(name, year, { series, imdbId })
+  const mirrorTotal = panels.reduce((total, panel) => total + panel.total, 0)
+
+  if (panels.length === 0) {
+    if (!groupsEmpty) return null
+    return (
+      <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center">
+        <HardDrive className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
+        <h2 className="mt-4 font-display text-2xl text-foreground">No downloads yet</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          None of our providers carry this title right now. Check back soon, or use a streaming
+          server in the meantime.
+        </p>
+        <Link
+          href={backHref}
+          className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/5"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to the title page
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <section aria-labelledby="direct-mirrors-heading" className="mt-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            Direct mirrors
+          </p>
+          <h2 id="direct-mirrors-heading" className="mt-2 font-display text-2xl text-foreground">
+            Download providers
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Every provider that carries this title — expand one to see its qualities and sizes.
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
+          {panels.length} {panels.length === 1 ? 'provider' : 'providers'} · {mirrorTotal}{' '}
+          {mirrorTotal === 1 ? 'mirror' : 'mirrors'}
+        </span>
+      </div>
+
+      <DownloadProviders panels={panels} />
+
+      <p className="mt-3 text-xs text-muted-foreground">
+        A mirror opens the host&apos;s landing page; the file then downloads from their gateway.
+        Speeds vary with your connection.
+      </p>
+    </section>
+  )
+}
+
+function ProviderSectionSkeleton() {
+  return (
+    <div role="status" aria-label="Loading download providers" className="mt-10 animate-pulse">
+      <div className="h-3 w-32 rounded bg-white/10" />
+      <div className="mt-3 h-8 w-64 rounded bg-white/10" />
+      <div className="mt-5 space-y-4">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="h-16 rounded-2xl border border-white/10 bg-white/[0.04]"
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default async function DownloadsPage({ params }: { params: RouteParams }) {
   const parsed = parseRoute(params)
   if (!parsed) notFound()
@@ -106,18 +200,10 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
   const overview = typeof details?.overview === 'string' ? details.overview : ''
   const groups = groupDownloads(links)
   const linkCount = links.length
-  const panels = await getDownloadProviders(details?.title ?? details?.name, year, {
-    series: parsed.mediaType === 'tv',
-    imdbId: details?.external_ids?.imdb_id ?? null,
-  })
-  const mirrorTotal = panels.reduce((total, panel) => total + panel.total, 0)
   const countParts = [
     year,
     parsed.mediaType === 'movie' ? 'Movie' : 'Series',
     linkCount > 0 ? `${linkCount} verified ${linkCount === 1 ? 'link' : 'links'}` : '',
-    mirrorTotal > 0
-      ? `${mirrorTotal} mirrors · ${panels.length} ${panels.length === 1 ? 'provider' : 'providers'}`
-      : '',
     'No account required',
   ].filter(Boolean)
 
@@ -178,53 +264,18 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
           </div>
         )}
 
-        {panels.length > 0 && (
-          <section aria-labelledby="direct-mirrors-heading" className="mt-10">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-primary">
-                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                  Direct mirrors
-                </p>
-                <h2 id="direct-mirrors-heading" className="mt-2 font-display text-2xl text-foreground">
-                  Download providers
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Every provider that carries this title — expand one to see its qualities and sizes.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
-                {panels.length} {panels.length === 1 ? 'provider' : 'providers'} · {mirrorTotal}{' '}
-                {mirrorTotal === 1 ? 'mirror' : 'mirrors'}
-              </span>
-            </div>
+        <Suspense fallback={<ProviderSectionSkeleton />}>
+          <ProviderSection
+            name={details?.title ?? details?.name}
+            year={year}
+            series={parsed.mediaType === 'tv'}
+            imdbId={details?.external_ids?.imdb_id ?? null}
+            groupsEmpty={groups.length === 0}
+            backHref={`/${parsed.mediaType}/${params.id}`}
+          />
+        </Suspense>
 
-            <DownloadProviders panels={panels} />
-
-            <p className="mt-3 text-xs text-muted-foreground">
-              A mirror opens the host&apos;s landing page; the file then downloads from their
-              gateway. Speeds vary with your connection.
-            </p>
-          </section>
-        )}
-
-        {groups.length === 0 && panels.length === 0 ? (
-          <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center">
-            <HardDrive className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
-            <h2 className="mt-4 font-display text-2xl text-foreground">No verified downloads yet</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Links are checked every few hours and removed when a host drops them. Check back
-              soon, or use a streaming server in the meantime.
-            </p>
-            <Link
-              href={`/${parsed.mediaType}/${params.id}`}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/5"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to the title page
-            </Link>
-          </div>
-        ) : (
+        {groups.length > 0 && (
           <div className="mt-10 space-y-6">
             {groups.map((group) => {
               const groupCount = group.codecs.reduce((total, entry) => total + entry.links.length, 0)

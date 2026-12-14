@@ -23,6 +23,29 @@ export interface UserProfile {
   leaderboard_opt_in?: boolean
 }
 
+// Instant avatar/name on reload: seed from the last profile we saw for this
+// account, then refresh from the DB in the background.
+const profileCacheKey = (userId: string) => `movix:profile:${userId}`
+
+const readCachedProfile = (userId: string): UserProfile | null => {
+  try {
+    const raw = localStorage.getItem(profileCacheKey(userId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as UserProfile
+    return parsed && parsed.id === userId ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+const writeCachedProfile = (profile: UserProfile) => {
+  try {
+    localStorage.setItem(profileCacheKey(profile.id), JSON.stringify(profile))
+  } catch {
+    // Storage can be blocked; caching is best-effort.
+  }
+}
+
 interface AuthResult {
   error: string | null
   needsConfirmation?: boolean
@@ -224,7 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const syncRequestId = librarySyncRequestId.current + 1
     librarySyncRequestId.current = syncRequestId
     let cancelled = false
-    setProfile(null)
+    setProfile(readCachedProfile(userId))
     setProfileError(null)
     setLibrarySyncError(false)
     setCloudUser(userId)
@@ -242,10 +265,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLibrarySyncError(!syncSucceeded)
         }
         if (result.failed) {
-          setProfile(null)
           setProfileError('Your account profile could not be loaded. Please retry.')
         } else if (result.nextProfile) {
           setProfile(result.nextProfile)
+          writeCachedProfile(result.nextProfile)
         }
       })
       .finally(() => {
