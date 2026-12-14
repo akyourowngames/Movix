@@ -3,8 +3,6 @@ import { notFound } from 'next/navigation'
 import { getTVDetails } from '@/lib/tmdb'
 import TVPage from '../../../../page'
 
-export const revalidate = 3600
-
 interface EpisodeRouteParams {
   id: string
   season: string
