@@ -1073,6 +1073,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_user_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_plan_catalog: {
         Args: Record<PropertyKey, never>
         Returns: Json

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { BarChart3, Gift, MessageSquare } from 'lucide-react'
+import { BarChart3, Gift, MessageSquare, Users } from 'lucide-react'
 
 export const metadata: Metadata = {
   title: 'Admin',
@@ -8,6 +8,12 @@ export const metadata: Metadata = {
 }
 
 const LINKS = [
+  {
+    href: '/admin/users',
+    title: 'Users',
+    description: 'Per-account watch time, sessions, streaks and live playback.',
+    icon: Users,
+  },
   {
     href: '/admin/analytics',
     title: 'Analytics',

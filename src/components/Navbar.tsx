@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Bookmark, Film, Flame, ListChecks, LogOut, Menu, MessageSquare, Search, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
+import { AlertCircle, Bookmark, Clock, Film, Flame, ListChecks, LogOut, Menu, MessageSquare, Search, Settings2, Trophy, UserRound, Zap } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
@@ -201,6 +201,14 @@ export default function Navbar() {
                                         >
                                             <UserRound className="h-4 w-4" />
                                             {l('My profile', 'मेरा प्रोफ़ाइल')}
+                                        </Link>
+                                        <Link
+                                            href="/history"
+                                            onClick={() => setMenuOpen(false)}
+                                            className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+                                        >
+                                            <Clock className="h-4 w-4" />
+                                            {l('Watch history', 'देखने का इतिहास')}
                                         </Link>
                                         <button
                                             type="button"

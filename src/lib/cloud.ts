@@ -148,6 +148,34 @@ export const pushView = async (item: Omit<HistoryItem, 'at'>) => {
   if (error) console.warn('Failed to sync watch history:', error.message)
 }
 
+export const removeCloudHistoryItem = async (type: MediaKind, tmdbId: number): Promise<boolean> => {
+  const supabase = await initializeSupabase()
+  if (!supabase) return false
+  const userId = await resolveUserId(supabase)
+  if (!userId) return false
+
+  const { error } = await supabase
+    .from('watch_history')
+    .delete()
+    .eq('user_id', userId)
+    .eq('media_type', mediaType(type))
+    .eq('tmdb_id', tmdbId)
+
+  if (error) console.warn('Failed to remove watch history item:', error.message)
+  return !error
+}
+
+export const clearCloudHistory = async (): Promise<boolean> => {
+  const supabase = await initializeSupabase()
+  if (!supabase) return false
+  const userId = await resolveUserId(supabase)
+  if (!userId) return false
+
+  const { error } = await supabase.from('watch_history').delete().eq('user_id', userId)
+  if (error) console.warn('Failed to clear watch history:', error.message)
+  return !error
+}
+
 export const pushPlayback = async (entry: {
   id: number
   type: MediaKind

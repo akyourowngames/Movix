@@ -6,7 +6,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 /** Routes that require a session. Everything else is public browsing. */
-const PROTECTED_PREFIXES = ['/profile', '/account', '/admin', '/watch-party', '/downloads']
+const PROTECTED_PREFIXES = ['/profile', '/account', '/admin', '/watch-party', '/downloads', '/history']
 
 const AUTH_PATHS = new Set(['/login', '/signup'])
 

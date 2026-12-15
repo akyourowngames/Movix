@@ -229,6 +229,22 @@ export const removeFromWatchlist = (id: number, type: MediaKind) => {
   })
 }
 
+export const removeFromHistory = (id: number, type: MediaKind) => {
+  ensureLoaded()
+  persist({
+    ...snapshot,
+    history: snapshot.history.filter(
+      (entry) => !(entry.id === id && entry.type === type)
+    ),
+    updatedAt: Date.now(),
+  })
+}
+
+export const clearHistory = () => {
+  ensureLoaded()
+  persist({ ...snapshot, history: [], updatedAt: Date.now() })
+}
+
 
 export const upsertPlayback = (entry: Omit<PlaybackItem, 'at'>) => {
   ensureLoaded()

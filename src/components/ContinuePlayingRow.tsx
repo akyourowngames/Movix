@@ -22,6 +22,21 @@ interface ContinueItem {
 
 const keyOf = (type: string, id: number) => `${type}:${id}`
 
+const relativeTime = (at: number): string => {
+  const diff = Date.now() - at
+  if (!Number.isFinite(at) || diff < 0) return 'Just now'
+  const minutes = Math.floor(diff / 60_000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  const weeks = Math.floor(days / 7)
+  if (weeks < 5) return `${weeks}w ago`
+  return new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+}
+
 const fromLocal = (playback: PlaybackItem[], history: HistoryItem[]): ContinueItem[] =>
   playback.map((item) => {
     const meta = history.find((entry) => entry.id === item.id && entry.type === item.type)
@@ -122,7 +137,7 @@ export default function ContinuePlayingRow() {
       <div className="page-shell mb-5 flex items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-semibold tracking-tight text-white md:text-3xl">
-            Continue Playing
+            Continue Watching
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground md:text-sm">
             <Clock className="h-3.5 w-3.5" />
@@ -162,6 +177,9 @@ export default function ContinuePlayingRow() {
                   className="h-full w-full object-cover transition-transform duration-500 group-hover/card:scale-[1.04]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white/90">
+                  {relativeTime(item.at)}
+                </span>
                 <span className="absolute bottom-2 left-2 rounded bg-black/80 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white">
                   {progress}
                 </span>
@@ -181,7 +199,7 @@ export default function ContinuePlayingRow() {
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
                 {progress}
-                {item.serverName ? ` • ${item.serverName}` : ''}
+                {item.serverName ? ` • ${item.serverName}` : ''} • {relativeTime(item.at)}
               </p>
             </Link>
           )
