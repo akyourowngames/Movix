@@ -12,7 +12,6 @@ export default function LeaderboardPageClient() {
     <LeaderboardPanel
       scope={board.scope}
       onScopeChange={board.setScope}
-      onDivisionChange={board.setDivision}
       payload={board.payload}
       level={board.level}
       loading={board.loading}

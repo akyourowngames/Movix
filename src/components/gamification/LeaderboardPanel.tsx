@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Clock3, Flame, RefreshCw, Trophy } from 'lucide-react'
+import { Clock3, Flame, RefreshCw, Trophy } from 'lucide-react'
 import { useLanguage } from '@/components/LanguageProvider'
 import {
   istWeekStartUtc,
@@ -20,7 +20,6 @@ const SAFETY_CUTOFF = 7
 export interface LeaderboardPanelProps {
   scope: LeaderboardScope
   onScopeChange: (scope: LeaderboardScope) => void
-  onDivisionChange: (division: number) => void
   payload: LeaderboardPayload | null
   level: number | null
   loading: boolean
@@ -49,7 +48,6 @@ const zoneLabel = (rank: number) =>
 export const LeaderboardPanel = ({
   scope,
   onScopeChange,
-  onDivisionChange,
   payload,
   level,
   loading,
@@ -122,38 +120,14 @@ export const LeaderboardPanel = ({
         </div>
       </div>
 
-      {/* Division switcher */}
+      {/* Division badge — divisions are private, members only see their own */}
       {payload && payload.division_count > 0 && (
-        <div className="flex items-center justify-center gap-2 text-xs font-semibold">
-          <button
-            type="button"
-            aria-label={l('Previous division', 'पिछला डिवीजन')}
-            disabled={payload.division <= 1}
-            onClick={() => onDivisionChange(payload.division - 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/70 transition-colors hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-          </button>
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 tabular-nums">
-            {l(
-              `Division ${payload.division} of ${payload.division_count}`,
-              `डिवीजन ${payload.division} / ${payload.division_count}`
-            )}
-            {signedIn && payload.your_division === payload.division && (
-              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] uppercase tracking-wide text-primary">
-                {l('You', 'आप')}
-              </span>
-            )}
+        <div className="flex justify-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold tabular-nums text-white/85">
+            {signedIn
+              ? l(`Your division — ${payload.division}`, `आपका डिवीजन — ${payload.division}`)
+              : l(`Division ${payload.division}`, `डिवीजन ${payload.division}`)}
           </span>
-          <button
-            type="button"
-            aria-label={l('Next division', 'अगला डिवीजन')}
-            disabled={payload.division >= payload.division_count}
-            onClick={() => onDivisionChange(payload.division + 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/70 transition-colors hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <ChevronRight aria-hidden="true" className="h-4 w-4" />
-          </button>
         </div>
       )}
 
