@@ -276,6 +276,54 @@ export const getTitleBasics = cache(async (mediaType: 'movie' | 'tv', tmdbId: st
   return res.json()
 })
 
+export interface TitleDetailsLite {
+  id: number
+  title?: string
+  name?: string
+  original_title?: string
+  original_name?: string
+  overview?: string
+  tagline?: string
+  poster_path?: string | null
+  release_date?: string
+  first_air_date?: string
+  genres?: { id: number; name: string }[]
+  genre_ids?: number[]
+  runtime?: number | null
+  episode_run_time?: number[]
+  number_of_seasons?: number
+  spoken_languages?: { english_name?: string; name?: string; iso_639_1?: string }[]
+  original_language?: string
+  popularity?: number
+  vote_average?: number
+  status?: string
+}
+
+export type TitleDetailsLiteResult =
+  | { ok: true; data: TitleDetailsLite }
+  | { ok: false; reason: 'not_found' | 'unavailable' }
+
+// Lightweight details for the Telegram card API (runtime, tagline, languages).
+export const getTitleDetailsLite = async (
+  mediaType: 'movie' | 'tv',
+  tmdbId: number | string
+): Promise<TitleDetailsLiteResult> => {
+  if (!/^\d{1,9}$/.test(String(tmdbId))) return { ok: false, reason: 'not_found' }
+  const type = mediaType === 'movie' ? 'movie' : 'tv'
+  const res = await fetchTMDB(
+    `${BASE}/${type}/${tmdbId}?api_key=${KEY}&language=en-US`,
+    86_400
+  )
+  if (!res) return { ok: false, reason: 'unavailable' }
+  if (res.status === 404) return { ok: false, reason: 'not_found' }
+  if (!res.ok) return { ok: false, reason: 'unavailable' }
+  try {
+    return { ok: true, data: (await res.json()) as TitleDetailsLite }
+  } catch {
+    return { ok: false, reason: 'unavailable' }
+  }
+}
+
 // Episodes in a season
 export const getSeasonEpisodes = async (tmdbId: string, season: number) => {
   if (!/^\d{1,9}$/.test(tmdbId) || !Number.isInteger(season) || season < 0 || season > 500) {

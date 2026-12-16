@@ -241,7 +241,12 @@ Import the repo into Vercel, add the environment variables, and deploy. No datab
 | Route | Purpose |
 | --- | --- |
 | `GET /api/catalog` | Catalogue rows by category / type |
-| `GET /api/search?q=&lang=hi\|en` | Language-aware TMDB search |
+| `GET /api/search?q=&limit=&lang=hi\|en` | Language-aware TMDB search; `limit` (max 20) returns card-ready Telegram fields |
+| `POST /api/telegram` | grammY webhook for the CineHindi Telegram bot |
+| `GET /api/telegram/health` | Hourly Vercel cron health ping (Upstash check) |
+| `GET /api/telegram/title?slug=\|media=&id=` | Resolve a Telegram card by slug or TMDB id |
+| `GET /api/telegram/channel` | Daily channel drop (cron-authorised, trending title) |
+| `GET /watch/{slug}` · `GET /download/{slug}` | Attribution redirects to the title/download page |
 | `GET /api/season?tv=&season=` | Season episode list |
 | `GET /api/recommend` | Personal recommendation scoring |
 | `GET /api/anime-hindi?type=&tmdbId=&season=&episode=` | One-button Hindi anime resolver |
@@ -252,6 +257,75 @@ Import the repo into Vercel, add the environment variables, and deploy. No datab
 `/api/anime-hindi` tries **Hindidub** first, checks the top sources, then falls back to **HDAnime**. It caches results for five minutes, rate-limits requests, and only accepts public HTTPS embed URLs.
 
 `/api/reanime` maps the TMDB title to an AniList id (ani.zip, with an AniList search fallback for later seasons), requests the episode from Re:ANIME, and returns the sub HD server's FlixCloud embed.
+
+---
+
+### 🤖 Telegram search bot
+
+`@cinehinid_bot` lets people search the CineHindi catalogue and get straight to a watch or download link. It is a grammY bot behind a Next.js App Router webhook at `/api/telegram` (Vercel, Node runtime), with Upstash Redis for cache, rate limits and stats. It has no database of its own: cards are built from the site's `/api/search?q={query}&limit=8` and `/api/telegram/title` APIs.
+
+| Command | Who | What it does |
+| --- | --- | --- |
+| `/start` | Everyone | One-line intro + prompt to type a film name. `?start={slug}` deep links resolve the title and show its card immediately. |
+| `/help` | Everyone | Search tips, inline-mode usage and a link to the site. |
+| `/random` | Everyone | Shows one title from the site's trending row. |
+| `/missing` | `ADMIN_IDS` | Top 20 zero-result queries from the last 30 days (from the Redis sorted set). |
+| `/stats` | `ADMIN_IDS` | Searches today (IST), cards sent, watch clicks, download clicks. |
+| `/push [title]` | `ADMIN_IDS` | Pushes the best match (or a fresh trending title with no argument) to the channel immediately. |
+
+**Required environment variables**
+
+```env
+TG_TOKEN=123456:bot-token-from-BotFather
+TG_WEBHOOK_SECRET=generate-with-openssl-rand-hex-32
+SITE=https://cine-hindi.vercel.app
+REDIS_URL=https://default:<upstash-rest-token>@<your-db>.upstash.io
+ADMIN_IDS=9291261808
+```
+
+- `TG_WEBHOOK_SECRET` is 1–256 chars of `[A-Za-z0-9_-]`. Every `POST /api/telegram` compares `X-Telegram-Bot-Api-Secret-Token` in constant time and rejects mismatches with `401`.
+- `SITE` is the public origin the bot links to and calls for `/api/search`, `/api/catalog` and `/api/telegram/title`.
+- `REDIS_URL` accepts an Upstash **REST** URL, optionally with the token embedded as `https://default:<token>@host.upstash.io`; or use `REDIS_TOKEN` beside a plain REST URL. On Vercel, the Upstash for Redis integration injects `KV_REST_API_URL` + `KV_REST_API_TOKEN` automatically and those are honoured too (the integration's `rediss://` `REDIS_URL` still works because the REST pair is preferred).
+- Optional: `TG_CHANNEL_ID` (defaults to `@cinehindi_official`) and `CRON_SECRET` (Vercel cron bearer secret). `vercel.json` schedules `/api/telegram/health` hourly and `/api/telegram/channel` daily at 03:30 UTC = 09:00 IST. When `CRON_SECRET` is unset, `/api/telegram/channel` accepts requests bearing Vercel Cron's `vercel-cron/1.0` user agent plus `x-vercel-cron-schedule` header (or `Authorization: Bearer $CRON_SECRET` when set).
+
+**Deploy / enable**
+
+1. Provision Upstash Redis (Vercel Marketplace → Upstash for Redis) and set the env vars above in Vercel Production/Preview.
+2. Deploy `main`. The crons and all routes ship with the app.
+3. Run the one-off webhook script locally (it reads `.env.local`, registers `https://$SITE/api/telegram` with `secret_token`, sets the public command menu, and prints webhook + inline-mode status):
+   ```bash
+   SITE=https://cine-hindi.vercel.app npm run telegram:webhook
+   ```
+4. In **@BotFather → `/setinline` → `@cinehinid_bot`**, enable inline mode with a placeholder such as `Search CineHindi films…` (Telegram has no Bot API call for this switch).
+5. Keep the bot an admin in `@cinehindi_official` with post rights for daily channel cards and `/push`.
+
+**Search flow**
+
+1. Non-command text is trimmed, lowercased, punctuation-stripped (Unicode letters/marks kept for Hindi), collapsed and capped at 100 chars.
+2. Upstash sliding-window limit: **20 searches per user per minute**; a throttled user gets one short reply.
+3. Redis cache keyed by the normalized query (10 min TTL, hits and misses). On miss the bot calls `GET {SITE}/api/search?q={query}&limit=8` with an internal header so the site's public rate limit doesn't throttle bot traffic.
+4. Candidates are scored with RapidFuzz-compatible `token_set_ratio` (fuzzball) against `title`, `original_title` and `transliterated_title` (Devanagari is transliterated phonetically), ranked by **score → popularity → year**.
+5. `> 70` sends the top card; `45–70` sends `Closest matches —` with up to 5 numbered alternates; `< 45` sends `Nothing for "{query}" yet.` with a **Search on the site** button and logs `{query, user_id, timestamp}` to the `tg:missing` Redis sorted set.
+
+**Card + inline mode**
+
+- `sendPhoto` uploads the poster resized to **1080px wide** as a JPEG (never upscaled, hard 10MB ceiling, sharp). A 404/failed poster or rejected photo falls back to `sendMessage` with the identical HTML caption and keyboard.
+- Caption: `<b>{title}</b> ({year})` / `{languages} · {quality} · {runtime}` / one-line tagline (≤120 chars) / up to 3 genres.
+- Keyboard: two rows — `[▶ Watch now] [⬇ Download]` then `[More like this] [Share]`. Watch/download URLs carry `utm_source=telegram&utm_medium=bot`; Share uses `t.me/share/url?url=…`; More like this repeats the search with the primary genre.
+- Inline queries return up to 20 `InlineQueryResultPhoto` items (10 per page with `next_offset`, `cache_time: 300`, `is_personal: false`, `id = slug`, `thumb_url = poster`). Inline results are cached 5 minutes.
+- `/watch/{slug}` and `/download/{slug}` redirect to the real title/download pages and bump the click counters when the UTM tags match Telegram.
+
+**Channel drops**
+
+The `03:30 UTC` cron picks a trending title not posted in the last 14 days, sends the same card to `TG_CHANNEL_ID`, and records it in Redis; a day-lock keeps retries idempotent. Admins can post on demand with `/push` or `/push <title>`. Errors never leave a spinner hanging: site failures reply `Search is briefly down, try the site` with a site button, and every callback/inline query is answered.
+
+**Tests**
+
+```bash
+npm run test:telegram
+```
+
+Covers normalization/transliteration, scoring thresholds and tie-breaks, caption/keyboard URLs, poster compression + 404 fallback, mocked end-to-end command/search/inline/callback flows, site-down replies and admin gating.
 
 ---
 

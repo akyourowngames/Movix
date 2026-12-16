@@ -1,0 +1,342 @@
+import { Bot, type Context } from 'grammy'
+import { getTelegramConfig, isAdmin } from './config'
+import { deliverCard } from './deliver'
+import {
+  ADMIN_ONLY_TEXT,
+  HELP_TEXT,
+  INLINE_PAGE_SIZE,
+  INTRO_TEXT,
+  RATE_LIMIT_TEXT,
+  SITE_DOWN_TEXT,
+  escapeHtml,
+  inlineErrorResult,
+  inlineResultFor,
+  siteKeyboard,
+} from './format'
+import { normalizeSearchQuery } from './match'
+import {
+  bumpStat,
+  rateLimitSearch,
+  readMissingQueries,
+  readStats,
+} from './redis'
+import { runInlineSearch, runSearch, sendSearchOutcome } from './searchService'
+import { pickRandomTrendingCard, resolveTitle } from './siteApi'
+import { parseTitleSlug } from './slug'
+import { pushQueryToChannel, pushRandomToChannel } from './channel'
+
+type HandlerKind = 'message' | 'callback' | 'inline'
+type GuardedHandler = (ctx: Context) => Promise<void>
+
+const SAFE_ANSWER_OPTS = { cache_time: 300, is_personal: false } as const
+
+const formatMissingList = (entries: { query: string; count: number }[]): string => {
+  if (entries.length === 0) return 'No zero-result searches in the last 30 days.'
+  const lines = entries.map((entry, index) => `${index + 1}. ${entry.query} — ${entry.count}×`)
+  return `Top ${entries.length} missing searches (last 30 days):\n${lines.join('\n')}`
+}
+
+export interface CreateBotOptions {
+  fetch?: typeof fetch
+}
+
+export const createBot = (token?: string, options: CreateBotOptions = {}): Bot => {
+  const config = getTelegramConfig()
+  const bot = new Bot(
+    token || config.token,
+    options.fetch ? { client: { fetch: options.fetch as never } } : undefined
+  )
+  const site = config.site
+
+  const answerCallbackSafely = async (ctx: Context, text?: string): Promise<void> => {
+    try {
+      await ctx.answerCallbackQuery(text ? { text } : undefined)
+    } catch {
+      // Callback queries can only be answered once; never let that mask a reply.
+    }
+  }
+
+  const respondWithFailure = async (ctx: Context, kind: HandlerKind, name: string): Promise<void> => {
+    if (kind === 'inline') {
+      try {
+        await ctx.answerInlineQuery([inlineErrorResult(site)] as never, {
+          cache_time: 0,
+          is_personal: false,
+        })
+      } catch (error) {
+        console.error('[telegram] inline failure reply failed', name, error)
+      }
+      return
+    }
+
+    if (kind === 'callback') {
+      await answerCallbackSafely(ctx, SITE_DOWN_TEXT)
+    }
+
+    const chatId = ctx.chat?.id ?? ctx.callbackQuery?.message?.chat.id
+    if (!chatId) {
+      if (kind === 'callback') {
+        await answerCallbackSafely(ctx, 'Search is briefly down, try the site')
+      }
+      return
+    }
+
+    try {
+      await ctx.api.sendMessage(chatId, SITE_DOWN_TEXT, {
+        reply_markup: siteKeyboard(site),
+      })
+    } catch (error) {
+      console.error('[telegram] failure reply failed', name, error)
+    }
+  }
+
+  const guard = (kind: HandlerKind, name: string, handler: GuardedHandler): GuardedHandler => {
+    return async (ctx) => {
+      try {
+        await handler(ctx)
+      } catch (error) {
+        console.error(`[telegram] ${name} handler failed`, error)
+        await respondWithFailure(ctx, kind, name)
+      }
+    }
+  }
+
+  const requireAdmin = async (ctx: Context): Promise<boolean> => {
+    if (isAdmin(ctx.from?.id)) return true
+    await ctx.reply(ADMIN_ONLY_TEXT)
+    return false
+  }
+
+  const runUserSearch = async (
+    ctx: Context,
+    chatId: number | string,
+    rawQuery: string,
+    options: { logMissing: boolean }
+  ): Promise<void> => {
+    const normalized = normalizeSearchQuery(rawQuery)
+    if (!normalized) {
+      await ctx.api.sendMessage(chatId, 'Type a film name to search.')
+      return
+    }
+
+    const userId = ctx.from?.id ?? 0
+    const limit = await rateLimitSearch(userId)
+    if (!limit.success) {
+      await ctx.api.sendMessage(chatId, RATE_LIMIT_TEXT)
+      return
+    }
+
+    await bumpStat('searches')
+    const { normalized: query, decision } = await runSearch(normalized, {
+      userId,
+      logMissing: options.logMissing,
+    })
+    await sendSearchOutcome({ api: ctx.api, chatId, site, normalized: query, decision })
+  }
+
+  // /start — intro, or resolve a ?start={slug} deep-link payload.
+  bot.command(
+    'start',
+    guard('message', 'start', async (ctx) => {
+      const payload = String(ctx.match || '').trim()
+      if (!payload) {
+        await ctx.reply(INTRO_TEXT)
+        return
+      }
+
+      const parsed = parseTitleSlug(payload)
+      if (!parsed) {
+        await ctx.reply(`I couldn't find that title.\n\n${INTRO_TEXT}`)
+        return
+      }
+
+      const card = await resolveTitle(payload)
+      if (!card) {
+        await ctx.reply(`That title isn't on CineHindi right now.\n\n${INTRO_TEXT}`)
+        return
+      }
+
+      if (!ctx.chat?.id) return
+      await deliverCard(ctx.api, ctx.chat.id, site, card)
+    })
+  )
+
+  // /help — search tips, inline mode and site link.
+  bot.command(
+    'help',
+    guard('message', 'help', async (ctx) => {
+      await ctx.reply(HELP_TEXT(site, ctx.me.username), {
+        parse_mode: 'HTML',
+        reply_markup: siteKeyboard(site),
+      })
+    })
+  )
+
+  // /random — one title from the site's trending row.
+  bot.command(
+    'random',
+    guard('message', 'random', async (ctx) => {
+      if (!ctx.chat?.id) return
+      const card = await pickRandomTrendingCard()
+      await deliverCard(ctx.api, ctx.chat.id, site, card)
+    })
+  )
+
+  // /missing — top 20 zero-result searches (admins only).
+  bot.command(
+    'missing',
+    guard('message', 'missing', async (ctx) => {
+      if (!(await requireAdmin(ctx))) return
+      const entries = await readMissingQueries(20)
+      await ctx.reply(formatMissingList(entries))
+    })
+  )
+
+  // /stats — searches today, cards sent, watch clicks, download clicks.
+  bot.command(
+    'stats',
+    guard('message', 'stats', async (ctx) => {
+      if (!(await requireAdmin(ctx))) return
+      const stats = await readStats()
+      await ctx.reply(
+        [
+          `CineHindi bot stats — ${stats.day} (IST)`,
+          `Searches today: ${stats.searchesToday}`,
+          `Cards sent: ${stats.cardsSent} (today: ${stats.cardsSentToday})`,
+          `Watch clicks: ${stats.watchClicks} (today: ${stats.watchClicksToday})`,
+          `Download clicks: ${stats.downloadClicks} (today: ${stats.downloadClicksToday})`,
+        ].join('\n')
+      )
+    })
+  )
+
+  // /push [query] — admin channel drop (trending when no query is given).
+  bot.command(
+    'push',
+    guard('message', 'push', async (ctx) => {
+      if (!(await requireAdmin(ctx))) return
+      const query = String(ctx.match || '').trim()
+      const result = query
+        ? await pushQueryToChannel(ctx.api, query)
+        : await pushRandomToChannel(ctx.api)
+
+      if (result.ok) {
+        if (result.status === 'posted') {
+          await ctx.reply(`Pushed <b>${escapeHtml(result.card.title)}</b> to the channel.`, {
+            parse_mode: 'HTML',
+          })
+        } else if (result.reason === 'no_match') {
+          await ctx.reply('No catalogue match to push. Try /push <title>.')
+        } else if (result.reason === 'no_fresh_trending') {
+          await ctx.reply('Every trending title was posted in the last 14 days. Try /push <title>.')
+        } else {
+          await ctx.reply('Channel push skipped for today.')
+        }
+        return
+      }
+
+      if (result.reason === 'site_unavailable') {
+        await ctx.reply(SITE_DOWN_TEXT, { reply_markup: siteKeyboard(site) })
+      } else {
+        await ctx.reply("Couldn't post to the channel. Check that the bot is still an admin.")
+      }
+    })
+  )
+
+  // Any non-command text is a search query.
+  bot.on(
+    'message:text',
+    guard('message', 'text-search', async (ctx) => {
+      const text = ctx.message?.text
+      if (!text) return
+      if (text.startsWith('/')) {
+        await ctx.reply('Unknown command. Send a film name to search, or tap /help.')
+        return
+      }
+      const chatId = ctx.chat?.id
+      if (!chatId) return
+      await runUserSearch(ctx, chatId, text, { logMissing: true })
+    })
+  )
+
+  // "More like this" repeats the search with the title's primary genre.
+  bot.on(
+    'callback_query:data',
+    guard('callback', 'callback', async (ctx) => {
+      const callback = ctx.callbackQuery
+      const data = callback?.data || ''
+      const chatId = callback?.message?.chat.id
+
+      if (!data.startsWith('more:')) {
+        await answerCallbackSafely(ctx)
+        return
+      }
+
+      const rawGenre = data.slice('more:'.length)
+      let genre = rawGenre
+      try {
+        genre = decodeURIComponent(rawGenre)
+      } catch {
+        genre = rawGenre
+      }
+
+      if (!chatId) {
+        await answerCallbackSafely(
+          ctx,
+          `Open @${ctx.me.username} and send "${genre}" to browse more.`
+        )
+        return
+      }
+
+      await answerCallbackSafely(ctx)
+      await runUserSearch(ctx, chatId, genre, { logMissing: false })
+    })
+  )
+
+  // Inline mode: 20-result cap, 5-minute cache, next_offset paging.
+  bot.on(
+    'inline_query',
+    guard('inline', 'inline', async (ctx) => {
+      const inline = ctx.inlineQuery
+      if (!inline) return
+      const raw = inline.query || ''
+      const normalized = normalizeSearchQuery(raw)
+      if (!normalized) {
+        await ctx.answerInlineQuery([], { ...SAFE_ANSWER_OPTS, next_offset: '' })
+        return
+      }
+
+      const offset = Math.max(0, Number.parseInt(inline.offset || '0', 10) || 0)
+      const { items } = await runInlineSearch(normalized)
+      const page = items.slice(offset, offset + INLINE_PAGE_SIZE)
+      const nextOffset = offset + INLINE_PAGE_SIZE < items.length
+        ? String(offset + INLINE_PAGE_SIZE)
+        : ''
+      const results = page.map((card) => inlineResultFor(site, card))
+
+      await ctx.answerInlineQuery(results as never, {
+        cache_time: 300,
+        is_personal: false,
+        next_offset: nextOffset,
+      })
+    })
+  )
+
+  bot.catch((error) => {
+    console.error('[telegram] unhandled bot error', error)
+  })
+
+  return bot
+}
+
+type GlobalWithBot = typeof globalThis & { __tgBot?: Bot }
+const globalStore = globalThis as GlobalWithBot
+
+export const getBot = (): Bot => {
+  if (!globalStore.__tgBot) globalStore.__tgBot = createBot()
+  return globalStore.__tgBot
+}
+
+export const resetBotForTests = (): void => {
+  globalStore.__tgBot = undefined
+}
