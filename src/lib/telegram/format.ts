@@ -1,4 +1,18 @@
-import type { TelegramTitle } from './types.ts'
+import type { MediaType } from './slug.ts'
+import type {
+  DownloadPayload,
+  DownloadProviderInfo,
+  DownloadTitleMeta,
+  TelegramTitle,
+} from './types.ts'
+
+export type BotKeyboardButton =
+  | { text: string; url: string; callback_data?: never }
+  | { text: string; callback_data: string; url?: never }
+
+export interface BotKeyboard {
+  inline_keyboard: BotKeyboardButton[][]
+}
 
 export const CARD_BUTTONS = {
   watch: '▶ Watch now',
@@ -65,13 +79,43 @@ export interface InlineKeyboardButton {
   callback_data?: string
 }
 
+export const downloadCallbackData = (card: { media_type: MediaType; id: number }): string =>
+  `dl:${card.media_type}:${card.id}`
+
+export const providerCallbackData = (
+  mediaType: MediaType,
+  id: number,
+  providerId: string
+): string => `dlp:${mediaType}:${id}:${providerId}`
+
+export type DownloadCallback =
+  | { kind: 'menu'; mediaType: MediaType; id: number }
+  | { kind: 'provider'; mediaType: MediaType; id: number; providerId: string }
+
+export const parseDownloadCallback = (data: string): DownloadCallback | null => {
+  const menu = data.match(/^dl:(movie|tv):(\d{1,9})$/)
+  if (menu) {
+    return { kind: 'menu', mediaType: menu[1] as MediaType, id: Number(menu[2]) }
+  }
+  const provider = data.match(/^dlp:(movie|tv):(\d{1,9}):([a-z0-9_-]{1,24})$/)
+  if (provider) {
+    return {
+      kind: 'provider',
+      mediaType: provider[1] as MediaType,
+      id: Number(provider[2]),
+      providerId: provider[3],
+    }
+  }
+  return null
+}
+
 export const cardKeyboard = (site: string, card: TelegramTitle) => {
   const genre = encodeURIComponent(primaryGenreOf(card)).slice(0, 48)
   return {
     inline_keyboard: [
       [
         { text: CARD_BUTTONS.watch, url: watchUrl(site, card.slug) },
-        { text: CARD_BUTTONS.download, url: downloadUrl(site, card.slug) },
+        { text: CARD_BUTTONS.download, callback_data: downloadCallbackData(card) },
       ],
       [
         { text: CARD_BUTTONS.more, callback_data: `more:${genre}` },
@@ -80,6 +124,59 @@ export const cardKeyboard = (site: string, card: TelegramTitle) => {
     ],
   }
 }
+
+const titleWithYear = (title: DownloadTitleMeta): string =>
+  `${escapeHtml(title.title)}${title.year ? ` (${title.year})` : ''}`
+
+export const providerMenuText = (title: DownloadTitleMeta): string =>
+  `<b>${titleWithYear(title)}</b>\nChoose a download source:`
+
+export const providersKeyboard = (payload: DownloadPayload) => ({
+  inline_keyboard: payload.providers.map((provider) => {
+    const count = provider.mirrors.length
+    return [
+      {
+        text: `⬇ ${provider.name} · ${count} ${count === 1 ? 'link' : 'links'}`,
+        callback_data: providerCallbackData(payload.title.media_type, payload.title.id, provider.id),
+      },
+    ]
+  }),
+})
+
+export const mirrorsText = (title: DownloadTitleMeta, provider: DownloadProviderInfo): string => {
+  const count = provider.mirrors.length
+  const note = provider.note ? ` · ${escapeHtml(provider.note)}` : ''
+  return [
+    `<b>${titleWithYear(title)}</b>`,
+    `${escapeHtml(provider.name)} · ${count} direct ${count === 1 ? 'link' : 'links'}${note}`,
+    'Tap a quality to download:',
+  ].join('\n')
+}
+
+export const mirrorsKeyboard = (
+  title: DownloadTitleMeta,
+  provider: DownloadProviderInfo
+): BotKeyboard => {
+  const rows: BotKeyboardButton[][] = provider.mirrors.slice(0, 8).map((mirror) => {
+    const size =
+      mirror.sizeText && !/^size unknown$/i.test(mirror.sizeText) ? ` · ${mirror.sizeText}` : ''
+    return [{ text: truncate(`${mirror.quality}${size}`, 60), url: mirror.url }]
+  })
+  rows.push([
+    {
+      text: '⬅ Other sources',
+      callback_data: downloadCallbackData(title),
+    },
+  ])
+  return { inline_keyboard: rows }
+}
+
+export const noDownloadsText = (title: DownloadTitleMeta): string =>
+  `<b>${titleWithYear(title)}</b>\nNo download links yet. Tap ▶ Watch now to stream instead.`
+
+export const noDownloadsKeyboard = (site: string, title: DownloadTitleMeta) => ({
+  inline_keyboard: [[{ text: CARD_BUTTONS.watch, url: watchUrl(site, title.slug) }]],
+})
 
 export const siteKeyboard = (site: string, label = 'Open CineHindi') => ({
   inline_keyboard: [[{ text: label, url: siteBase(site) }]],
@@ -119,6 +216,7 @@ export const HELP_TEXT = (site: string, botUsername?: string): string => {
   return [
     '<b>How to search</b>',
     'Send any film or show name — I’ll match the closest title and give you watch and download buttons.',
+    'Tap ⬇ Download to pick a source (NextDrive, HubDrive, and more) and get direct links. Movie cards clean themselves up after 30 seconds.',
     '',
     '<b>Inline mode</b>',
     `Type ${escapeHtml(inlineExample)} in any chat to share a title card without leaving the conversation.`,

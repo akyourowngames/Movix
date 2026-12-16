@@ -15,7 +15,7 @@ import {
   writeSearchCache,
 } from './redis'
 import { INLINE_FETCH_LIMIT, buildInlineResults, searchSite } from './siteApi'
-import { deliverCard, type DeliveryMode } from './deliver'
+import { deliverCard } from './deliver'
 import {
   alternatesKeyboard,
   alternatesText,
@@ -54,6 +54,17 @@ export const runSearch = async (
   return { normalized, decision }
 }
 
+export interface SearchOutcomeResult {
+  kind: 'match' | 'alternates' | 'none'
+  messageIds: number[]
+}
+
+const asMessageId = (message: unknown, fallbackId?: number | null): number[] => {
+  const id = (message as { message_id?: unknown } | null)?.message_id
+  if (typeof id === 'number' && Number.isFinite(id)) return [id]
+  return typeof fallbackId === 'number' ? [fallbackId] : []
+}
+
 export const sendSearchOutcome = async ({
   api,
   chatId,
@@ -66,23 +77,27 @@ export const sendSearchOutcome = async ({
   site: string
   normalized: string
   decision: SearchDecision
-}): Promise<DeliveryMode | 'alternates' | 'none'> => {
+}): Promise<SearchOutcomeResult> => {
   if (decision.kind === 'match') {
-    return deliverCard(api, chatId, site, decision.item as unknown as TelegramTitle)
+    const delivered = await deliverCard(api, chatId, site, decision.item as unknown as TelegramTitle)
+    return {
+      kind: 'match',
+      messageIds: delivered.messageId === null ? [] : [delivered.messageId],
+    }
   }
 
   if (decision.kind === 'alternates') {
     const items = decision.items as unknown as TelegramTitle[]
-    await api.sendMessage(chatId, alternatesText(items), {
+    const message = await api.sendMessage(chatId, alternatesText(items), {
       reply_markup: alternatesKeyboard(site, items),
     })
-    return 'alternates'
+    return { kind: 'alternates', messageIds: asMessageId(message) }
   }
 
-  await api.sendMessage(chatId, notFoundText(normalized), {
+  const message = await api.sendMessage(chatId, notFoundText(normalized), {
     reply_markup: notFoundKeyboard(site, normalized),
   })
-  return 'none'
+  return { kind: 'none', messageIds: asMessageId(message) }
 }
 
 export interface InlineSearchResult {

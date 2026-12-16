@@ -41,3 +41,32 @@ export interface TrendingItem {
 export interface TrendingResponse {
   results: TrendingItem[]
 }
+
+export interface DownloadMirrorInfo {
+  quality: string
+  sizeText: string
+  sizeBytes?: number
+  url: string
+  meta?: string
+}
+
+export interface DownloadProviderInfo {
+  id: string
+  name: string
+  note: string
+  total: number
+  mirrors: DownloadMirrorInfo[]
+}
+
+export interface DownloadTitleMeta {
+  id: number
+  media_type: MediaType
+  slug: string
+  title: string
+  year: number | null
+}
+
+export interface DownloadPayload {
+  title: DownloadTitleMeta
+  providers: DownloadProviderInfo[]
+}

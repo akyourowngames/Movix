@@ -1,6 +1,8 @@
 import { Bot, type Context } from 'grammy'
 import { getTelegramConfig, isAdmin } from './config'
 import { deliverCard } from './deliver'
+import { AUTO_DELETE_MS, defaultWaitUntil, scheduleCleanup, type WaitUntilFn } from './cleanup'
+import { getDownloadPayload } from './downloadService'
 import {
   ADMIN_ONLY_TEXT,
   HELP_TEXT,
@@ -8,9 +10,18 @@ import {
   INTRO_TEXT,
   RATE_LIMIT_TEXT,
   SITE_DOWN_TEXT,
+  downloadCallbackData,
+  type BotKeyboard,
   escapeHtml,
   inlineErrorResult,
   inlineResultFor,
+  mirrorsKeyboard,
+  mirrorsText,
+  noDownloadsKeyboard,
+  noDownloadsText,
+  parseDownloadCallback,
+  providerMenuText,
+  providersKeyboard,
   siteKeyboard,
 } from './format'
 import { normalizeSearchQuery } from './match'
@@ -24,6 +35,7 @@ import { runInlineSearch, runSearch, sendSearchOutcome } from './searchService'
 import { pickRandomTrendingCard, resolveTitle } from './siteApi'
 import { parseTitleSlug } from './slug'
 import { pushQueryToChannel, pushRandomToChannel } from './channel'
+import type { DownloadPayload } from './types'
 
 type HandlerKind = 'message' | 'callback' | 'inline'
 type GuardedHandler = (ctx: Context) => Promise<void>
@@ -38,6 +50,8 @@ const formatMissingList = (entries: { query: string; count: number }[]): string 
 
 export interface CreateBotOptions {
   fetch?: typeof fetch
+  autoDeleteMs?: number
+  waitUntil?: WaitUntilFn
 }
 
 export const createBot = (token?: string, options: CreateBotOptions = {}): Bot => {
@@ -47,12 +61,43 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     options.fetch ? { client: { fetch: options.fetch as never } } : undefined
   )
   const site = config.site
+  const autoDeleteMs = options.autoDeleteMs ?? AUTO_DELETE_MS
+  const waitUntilFn = options.waitUntil ?? defaultWaitUntil
+
+  const scheduleDelete = (
+    chatId: number | string | null | undefined,
+    messageIds: Array<number | null | undefined>
+  ): void => {
+    if (chatId === null || chatId === undefined) return
+    scheduleCleanup({
+      api: bot.api,
+      targets: messageIds.map((messageId) => ({ chatId, messageId })),
+      delayMs: autoDeleteMs,
+      waitUntil: waitUntilFn,
+    })
+  }
 
   const answerCallbackSafely = async (ctx: Context, text?: string): Promise<void> => {
     try {
       await ctx.answerCallbackQuery(text ? { text } : undefined)
     } catch {
       // Callback queries can only be answered once; never let that mask a reply.
+    }
+  }
+
+  const updateInlineCaption = async (
+    ctx: Context,
+    text: string,
+    replyMarkup: BotKeyboard
+  ): Promise<void> => {
+    try {
+      await ctx.editMessageCaption({
+        caption: text,
+        parse_mode: 'HTML',
+        reply_markup: replyMarkup,
+      })
+    } catch (error) {
+      console.warn('[telegram] inline caption update failed', error)
     }
   }
 
@@ -82,9 +127,13 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     }
 
     try {
-      await ctx.api.sendMessage(chatId, SITE_DOWN_TEXT, {
+      const sent = await ctx.api.sendMessage(chatId, SITE_DOWN_TEXT, {
         reply_markup: siteKeyboard(site),
       })
+      scheduleDelete(chatId, [
+        ctx.message?.message_id,
+        (sent as { message_id?: number } | null)?.message_id,
+      ])
     } catch (error) {
       console.error('[telegram] failure reply failed', name, error)
     }
@@ -111,18 +160,20 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     ctx: Context,
     chatId: number | string,
     rawQuery: string,
-    options: { logMissing: boolean }
+    options: { logMissing: boolean; userMessageId?: number }
   ): Promise<void> => {
     const normalized = normalizeSearchQuery(rawQuery)
     if (!normalized) {
-      await ctx.api.sendMessage(chatId, 'Type a film name to search.')
+      const message = await ctx.api.sendMessage(chatId, 'Type a film name to search.')
+      scheduleDelete(chatId, [options.userMessageId, message.message_id])
       return
     }
 
     const userId = ctx.from?.id ?? 0
     const limit = await rateLimitSearch(userId)
     if (!limit.success) {
-      await ctx.api.sendMessage(chatId, RATE_LIMIT_TEXT)
+      const message = await ctx.api.sendMessage(chatId, RATE_LIMIT_TEXT)
+      scheduleDelete(chatId, [options.userMessageId, message.message_id])
       return
     }
 
@@ -131,7 +182,8 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       userId,
       logMissing: options.logMissing,
     })
-    await sendSearchOutcome({ api: ctx.api, chatId, site, normalized: query, decision })
+    const outcome = await sendSearchOutcome({ api: ctx.api, chatId, site, normalized: query, decision })
+    scheduleDelete(chatId, [options.userMessageId, ...outcome.messageIds])
   }
 
   // /start — intro, or resolve a ?start={slug} deep-link payload.
@@ -157,7 +209,8 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       }
 
       if (!ctx.chat?.id) return
-      await deliverCard(ctx.api, ctx.chat.id, site, card)
+      const delivered = await deliverCard(ctx.api, ctx.chat.id, site, card)
+      scheduleDelete(ctx.chat.id, [ctx.message?.message_id, delivered.messageId])
     })
   )
 
@@ -178,7 +231,8 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     guard('message', 'random', async (ctx) => {
       if (!ctx.chat?.id) return
       const card = await pickRandomTrendingCard()
-      await deliverCard(ctx.api, ctx.chat.id, site, card)
+      const delivered = await deliverCard(ctx.api, ctx.chat.id, site, card)
+      scheduleDelete(ctx.chat.id, [ctx.message?.message_id, delivered.messageId])
     })
   )
 
@@ -255,17 +309,83 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       }
       const chatId = ctx.chat?.id
       if (!chatId) return
-      await runUserSearch(ctx, chatId, text, { logMissing: true })
+      await runUserSearch(ctx, chatId, text, {
+        logMissing: true,
+        userMessageId: ctx.message?.message_id,
+      })
     })
   )
 
-  // "More like this" repeats the search with the title's primary genre.
+  // Inline card buttons: Download opens provider menus; More like this repeats
+  // the search with the title's primary genre.
   bot.on(
     'callback_query:data',
     guard('callback', 'callback', async (ctx) => {
       const callback = ctx.callbackQuery
       const data = callback?.data || ''
       const chatId = callback?.message?.chat.id
+
+      const download = parseDownloadCallback(data)
+      if (download) {
+        await answerCallbackSafely(ctx)
+        if (download.kind === 'menu') await bumpStat('download')
+
+        let payload: DownloadPayload
+        try {
+          payload = await getDownloadPayload(download.mediaType, download.id)
+        } catch (error) {
+          if (chatId) throw error
+          await updateInlineCaption(ctx, SITE_DOWN_TEXT, siteKeyboard(site))
+          return
+        }
+
+        if (download.kind === 'menu') {
+          const hasProviders = payload.providers.length > 0
+          const text = hasProviders ? providerMenuText(payload.title) : noDownloadsText(payload.title)
+          const markup = hasProviders
+            ? providersKeyboard(payload)
+            : noDownloadsKeyboard(site, payload.title)
+          if (chatId) {
+            const message = await ctx.api.sendMessage(chatId, text, {
+              parse_mode: 'HTML',
+              reply_markup: markup,
+            })
+            scheduleDelete(chatId, [message.message_id])
+          } else {
+            await updateInlineCaption(ctx, text, markup)
+          }
+          return
+        }
+
+        const provider = payload.providers.find((entry) => entry.id === download.providerId)
+        if (!provider) {
+          const expiredText = `<b>${escapeHtml(payload.title.title)}</b>\nThose download links expired. Tap ⬇ Download again.`
+          if (chatId) {
+            const message = await ctx.api.sendMessage(chatId, expiredText, { parse_mode: 'HTML' })
+            scheduleDelete(chatId, [message.message_id])
+          } else {
+            await updateInlineCaption(ctx, expiredText, {
+              inline_keyboard: [
+                [{ text: '⬅ Other sources', callback_data: downloadCallbackData(payload.title) }],
+              ],
+            })
+          }
+          return
+        }
+
+        const text = mirrorsText(payload.title, provider)
+        const markup = mirrorsKeyboard(payload.title, provider)
+        if (chatId) {
+          const message = await ctx.api.sendMessage(chatId, text, {
+            parse_mode: 'HTML',
+            reply_markup: markup,
+          })
+          scheduleDelete(chatId, [message.message_id])
+        } else {
+          await updateInlineCaption(ctx, text, markup)
+        }
+        return
+      }
 
       if (!data.startsWith('more:')) {
         await answerCallbackSafely(ctx)
@@ -289,7 +409,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       }
 
       await answerCallbackSafely(ctx)
-      await runUserSearch(ctx, chatId, genre, { logMissing: false })
+      await runUserSearch(ctx, chatId, genre, { logMissing: true })
     })
   )
 

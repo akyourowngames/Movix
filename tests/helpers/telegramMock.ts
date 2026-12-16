@@ -1,6 +1,6 @@
 import './telegramEnv.ts'
 import sharp from 'sharp'
-import type { TelegramTitle } from '../../src/lib/telegram/types.ts'
+import type { DownloadPayload, TelegramTitle } from '../../src/lib/telegram/types.ts'
 
 export const SITE = 'https://site.test'
 export const ADMIN_ID = 9291261808
@@ -36,6 +36,37 @@ export interface CapturedCall {
   payload: Record<string, any>
 }
 
+export const DUNE_DOWNLOADS: DownloadPayload = {
+  title: {
+    id: 1170608,
+    media_type: 'movie',
+    slug: 'dune-part-three-1170608-movie',
+    title: 'Dune: Part Three',
+    year: 2026,
+  },
+  providers: [
+    {
+      id: 'nextdrive',
+      name: 'NextDrive',
+      note: 'Fast file server',
+      total: 2,
+      mirrors: [
+        { quality: '1080p', sizeText: '2.4GB', url: 'https://nexdrive.you/file/dune-1080' },
+        { quality: '720p', sizeText: '1.2GB', url: 'https://nexdrive.you/file/dune-720' },
+      ],
+    },
+    {
+      id: 'hubdrive',
+      name: 'HDHub4u',
+      note: 'HubDrive · 10Gbps multi-backend',
+      total: 1,
+      mirrors: [
+        { quality: '1080p', sizeText: '2.1GB', url: 'https://hubdrive.blog/file/dune-1080' },
+      ],
+    },
+  ],
+}
+
 export const mockState = {
   searchStatus: 200,
   searchResults: [PATHAAN] as TelegramTitle[],
@@ -43,18 +74,31 @@ export const mockState = {
   titleCard: PATHAAN as TelegramTitle,
   imageStatus: 200,
   trending: [{ id: 864692, title: 'Pathaan', media_type: 'movie', poster_path: '/poster.jpg' }],
+  downloadStatus: 200,
+  downloads: DUNE_DOWNLOADS as DownloadPayload,
 }
 
 export let calls: CapturedCall[] = []
+export const backgroundTasks: Promise<unknown>[] = []
+
+export const flushBackground = async () => {
+  while (backgroundTasks.length > 0) {
+    const tasks = backgroundTasks.splice(0)
+    await Promise.allSettled(tasks)
+  }
+}
 
 export const resetMock = () => {
   calls = []
+  backgroundTasks.splice(0)
   mockState.searchStatus = 200
   mockState.searchResults = [PATHAAN]
   mockState.searchResolver = null
   mockState.titleCard = PATHAAN
   mockState.imageStatus = 200
   mockState.trending = [{ id: 864692, title: 'Pathaan', media_type: 'movie', poster_path: '/poster.jpg' }]
+  mockState.downloadStatus = 200
+  mockState.downloads = DUNE_DOWNLOADS
 }
 
 export const jsonResponse = (data: unknown, status = 200): Response =>
@@ -207,6 +251,12 @@ const handleSite = async (url: URL): Promise<Response> => {
       ? jsonResponse({ card })
       : jsonResponse({ error: 'not_found' }, 404)
   }
+  if (path === '/api/telegram/downloads') {
+    if (mockState.downloadStatus !== 200) {
+      return jsonResponse({ error: 'downloads_unavailable' }, mockState.downloadStatus)
+    }
+    return jsonResponse(mockState.downloads)
+  }
   if (path === '/api/catalog') {
     return jsonResponse({ results: mockState.trending })
   }
@@ -289,9 +339,15 @@ const loadBotFactory = async () => {
   return createBotFactory!
 }
 
-export const freshBot = async () => {
+export const freshBot = async (options: { autoDeleteMs?: number } = {}) => {
   const createBot = await loadBotFactory()
-  const bot = createBot(undefined, { fetch: mockFetch })
+  const bot = createBot(undefined, {
+    fetch: mockFetch,
+    autoDeleteMs: options.autoDeleteMs ?? -1,
+    waitUntil: (promise: Promise<unknown>) => {
+      backgroundTasks.push(promise)
+    },
+  })
   await bot.init()
   return bot
 }

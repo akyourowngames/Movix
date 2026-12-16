@@ -31,9 +31,9 @@ const postCard = async (
   card: TelegramTitle
 ): Promise<ChannelPushResult> => {
   try {
-    const mode = await deliverCard(api, channelId, site, card)
+    const delivery = await deliverCard(api, channelId, site, card)
     await markChannelPosted(card.slug)
-    return { ok: true, status: 'posted', card, mode }
+    return { ok: true, status: 'posted', card, mode: delivery.mode }
   } catch (error) {
     if (error instanceof SiteUnavailableError) {
       return { ok: false, reason: 'site_unavailable' }

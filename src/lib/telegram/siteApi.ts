@@ -1,7 +1,7 @@
 import { getSiteBase } from './config.ts'
 import { normalizeSearchQuery, rankCandidates, SEARCH_LIMIT, type RankedCandidate, type SearchCandidate } from './match.ts'
 import { parseTitleSlug, type MediaType } from './slug.ts'
-import type { SiteSearchResponse, TelegramTitle, TrendingItem, TrendingResponse } from './types.ts'
+import type { DownloadPayload, SiteSearchResponse, TelegramTitle, TrendingItem, TrendingResponse } from './types.ts'
 
 export class SiteUnavailableError extends Error {
   constructor(message = 'Site API unavailable') {
@@ -96,6 +96,19 @@ export const resolveTitleById = async (
     throw new SiteUnavailableError('Title payload is missing card data')
   }
   return body.card
+}
+
+export const fetchDownloads = async (
+  mediaType: MediaType,
+  id: number
+): Promise<DownloadPayload> => {
+  const path = `/api/telegram/downloads?media=${encodeURIComponent(mediaType)}&id=${id}`
+  const response = await fetchSite(path, { timeoutMs: 25_000 })
+  const body = await readJson<DownloadPayload>(response!, path)
+  if (!body?.title || !Array.isArray(body.providers)) {
+    throw new SiteUnavailableError('Downloads payload is missing providers')
+  }
+  return body
 }
 
 export const fetchTrending = async (): Promise<TrendingItem[]> => {

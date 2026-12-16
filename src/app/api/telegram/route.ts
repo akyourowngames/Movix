@@ -5,7 +5,7 @@ import { getTelegramConfig } from '@/lib/telegram/config'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 30
+export const maxDuration = 60
 
 const safeEqual = (left: string, right: string): boolean => {
   const a = Buffer.from(left)

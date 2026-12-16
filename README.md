@@ -245,6 +245,7 @@ Import the repo into Vercel, add the environment variables, and deploy. No datab
 | `POST /api/telegram` | grammY webhook for the CineHindi Telegram bot |
 | `GET /api/telegram/health` | Health ping (hourly GitHub Action + daily Vercel cron fallback); checks Upstash |
 | `GET /api/telegram/title?slug=\|media=&id=` | Resolve a Telegram card by slug or TMDB id |
+| `GET /api/telegram/downloads?media=&id=` | Structured direct mirrors from HDHub4u, WorldFree4u, KatMovieHD and NextDrive |
 | `GET /api/telegram/channel` | Daily channel drop (cron-authorised, trending title) |
 | `GET /watch/{slug}` · `GET /download/{slug}` | Attribution redirects to the title/download page |
 | `GET /api/season?tv=&season=` | Season episode list |
@@ -312,9 +313,11 @@ ADMIN_IDS=9291261808
 
 - `sendPhoto` uploads the poster resized to **1080px wide** as a JPEG (never upscaled, hard 10MB ceiling, sharp). A 404/failed poster or rejected photo falls back to `sendMessage` with the identical HTML caption and keyboard.
 - Caption: `<b>{title}</b> ({year})` / `{languages} · {quality} · {runtime}` / one-line tagline (≤120 chars) / up to 3 genres.
-- Keyboard: two rows — `[▶ Watch now] [⬇ Download]` then `[More like this] [Share]`. Watch/download URLs carry `utm_source=telegram&utm_medium=bot`; Share uses `t.me/share/url?url=…`; More like this repeats the search with the primary genre.
-- Inline queries return up to 20 `InlineQueryResultPhoto` items (10 per page with `next_offset`, `cache_time: 300`, `is_personal: false`, `id = slug`, `thumb_url = poster`). Inline results are cached 5 minutes.
-- `/watch/{slug}` and `/download/{slug}` redirect to the real title/download pages and bump the click counters when the UTM tags match Telegram.
+- Keyboard: two rows — `[▶ Watch now] [⬇ Download]` then `[More like this] [Share]`. Watch opens `{SITE}/watch/{slug}` with `utm_source=telegram&utm_medium=bot`; Share uses `t.me/share/url?url=…`; More like this repeats the search with the primary genre.
+- **Download stays inside Telegram**: `⬇ Download` opens a provider menu (`NextDrive`, `HDHub4u`, `WorldFree4u`, `KatMovieHD` — only sources that returned mirrors), backed by `/api/telegram/downloads` and cached in Redis for 10 minutes. Tapping a source replies with direct mirror URL buttons (`1080p · 2.4GB`, …) instead of sending users to the CineHindi download page. No mirrors → a `▶ Watch now` button.
+- **Auto-delete after 30 seconds**: user-triggered movie results (cards, alternates, not-found replies, download menus in chats/groups) and the triggering request are removed by `deleteMessage` via `waitUntil` from `@vercel/functions` (webhook `maxDuration = 60`). `/help`, the `/start` intro, channel drops and inline-mode messages persist.
+- Inline queries return up to 20 `InlineQueryResultPhoto` items (10 per page with `next_offset`, `cache_time: 300`, `is_personal: false`, `id = slug`, `thumb_url = poster`). Inline results are cached 5 minutes; tapping Download on an inline card edits its caption into the provider/mirror buttons.
+- `/watch/{slug}` redirects to the real title page and bumps watch clicks when the UTM tags match Telegram. Download clicks are counted when `⬇ Download` is tapped; the legacy `/download/{slug}` redirect remains for compatibility.
 
 **Channel drops**
 
@@ -326,7 +329,7 @@ The `03:30 UTC` cron picks a trending title not posted in the last 14 days, send
 npm run test:telegram
 ```
 
-Covers normalization/transliteration, scoring thresholds and tie-breaks, caption/keyboard URLs, poster compression + 404 fallback, mocked end-to-end command/search/inline/callback flows, site-down replies and admin gating.
+Covers normalization/transliteration, scoring thresholds and tie-breaks, caption/keyboard URLs, poster compression + 404 fallback, download provider menus + direct mirror links, 30-second auto-delete scheduling, mocked end-to-end command/search/inline/callback flows, site-down replies and admin gating.
 
 ---
 

@@ -50,7 +50,7 @@ test('/start {slug}: resolves the deep-link payload and shows the card immediate
   assert.equal(rows.length, 2)
   assert.deepEqual(rows[0], [
     { text: '▶ Watch now', url: 'https://site.test/watch/pathaan-864692-movie?utm_source=telegram&utm_medium=bot' },
-    { text: '⬇ Download', url: 'https://site.test/download/pathaan-864692-movie?utm_source=telegram&utm_medium=bot' },
+    { text: '⬇ Download', callback_data: 'dl:movie:864692' },
   ])
   assert.equal(rows[1][0].callback_data, 'more:Action')
   assert.equal(

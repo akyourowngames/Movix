@@ -7,16 +7,25 @@ import {
   alternatesText,
   captionFor,
   cardKeyboard,
+  downloadCallbackData,
   downloadUrl,
   inlineResultFor,
+  mirrorsKeyboard,
+  mirrorsText,
+  noDownloadsKeyboard,
+  noDownloadsText,
   notFoundKeyboard,
   notFoundText,
+  parseDownloadCallback,
+  providerCallbackData,
+  providerMenuText,
+  providersKeyboard,
   searchUrl,
   shareUrl,
   truncate,
   watchUrl,
 } from '../src/lib/telegram/format.ts'
-import type { TelegramTitle } from '../src/lib/telegram/types.ts'
+import type { DownloadPayload, TelegramTitle } from '../src/lib/telegram/types.ts'
 
 const SITE = 'https://cine-hindi.vercel.app'
 
@@ -92,7 +101,7 @@ test('keyboard has exactly two rows with the specified buttons and destinations'
   })
   assert.deepEqual(keyboard.inline_keyboard[0][1], {
     text: CARD_BUTTONS.download,
-    url: downloadUrl(SITE, card().slug),
+    callback_data: 'dl:movie:864692',
   })
   assert.equal(keyboard.inline_keyboard[1][0].text, 'More like this')
   assert.equal(keyboard.inline_keyboard[1][0].callback_data, 'more:Action')
@@ -136,4 +145,90 @@ test('inline result carries slug id, poster thumb and identical buttons', () => 
 test('truncate collapses whitespace and respects the limit', () => {
   assert.equal(truncate('  a   b  ', 120), 'a b')
   assert.equal(truncate('abcdefghij', 5).length <= 5, true)
+})
+
+const downloadsPayload: DownloadPayload = {
+  title: {
+    id: 1170608,
+    media_type: 'movie',
+    slug: 'dune-part-three-1170608-movie',
+    title: 'Dune: Part Three',
+    year: 2026,
+  },
+  providers: [
+    {
+      id: 'nextdrive',
+      name: 'NextDrive',
+      note: 'Fast file server',
+      total: 3,
+      mirrors: [
+        { quality: '1080p', sizeText: '2.4GB', url: 'https://nexdrive.you/file/a' },
+        { quality: '720p', sizeText: 'Size unknown', url: 'https://nexdrive.you/file/b' },
+      ],
+    },
+    {
+      id: 'hubdrive',
+      name: 'HDHub4u',
+      note: 'HubDrive',
+      total: 1,
+      mirrors: [{ quality: '1080p', sizeText: '2.1GB', url: 'https://hubdrive.blog/file/c' }],
+    },
+  ],
+}
+
+test('download callbacks: build and parse menu/provider data safely', () => {
+  assert.equal(downloadCallbackData(card()), 'dl:movie:864692')
+  assert.equal(providerCallbackData('movie', 1170608, 'nextdrive'), 'dlp:movie:1170608:nextdrive')
+  assert.deepEqual(parseDownloadCallback('dl:movie:1170608'), {
+    kind: 'menu',
+    mediaType: 'movie',
+    id: 1170608,
+  })
+  assert.deepEqual(parseDownloadCallback('dlp:tv:123:worldfree4u'), {
+    kind: 'provider',
+    mediaType: 'tv',
+    id: 123,
+    providerId: 'worldfree4u',
+  })
+  assert.equal(parseDownloadCallback('more:Action'), null)
+  assert.equal(parseDownloadCallback('dl:movie:abc'), null)
+  assert.equal(parseDownloadCallback('dlp:movie:1:Bad Id!'), null)
+})
+
+test('download menu lists every provider with a callback button', () => {
+  assert.equal(
+    providerMenuText(downloadsPayload.title),
+    '<b>Dune: Part Three (2026)</b>\nChoose a download source:'
+  )
+  const keyboard = providersKeyboard(downloadsPayload)
+  assert.deepEqual(keyboard.inline_keyboard, [
+    [{ text: '⬇ NextDrive · 2 links', callback_data: 'dlp:movie:1170608:nextdrive' }],
+    [{ text: '⬇ HDHub4u · 1 link', callback_data: 'dlp:movie:1170608:hubdrive' }],
+  ])
+})
+
+test('mirror list returns direct URL buttons and an "Other sources" back button', () => {
+  const provider = downloadsPayload.providers[0]
+  const text = mirrorsText(downloadsPayload.title, provider)
+  assert.match(text, /<b>Dune: Part Three \(2026\)<\/b>/)
+  assert.match(text, /NextDrive · 2 direct links · Fast file server/)
+  assert.match(text, /Tap a quality to download:/)
+  const keyboard = mirrorsKeyboard(downloadsPayload.title, provider)
+  assert.deepEqual(keyboard.inline_keyboard, [
+    [{ text: '1080p · 2.4GB', url: 'https://nexdrive.you/file/a' }],
+    [{ text: '720p', url: 'https://nexdrive.you/file/b' }],
+    [{ text: '⬅ Other sources', callback_data: 'dl:movie:1170608' }],
+  ])
+})
+
+test('empty download state offers Watch now instead of a dead end', () => {
+  assert.equal(
+    noDownloadsText(downloadsPayload.title),
+    '<b>Dune: Part Three (2026)</b>\nNo download links yet. Tap ▶ Watch now to stream instead.'
+  )
+  assert.deepEqual(noDownloadsKeyboard(SITE, downloadsPayload.title), {
+    inline_keyboard: [
+      [{ text: '▶ Watch now', url: watchUrl(SITE, downloadsPayload.title.slug) }],
+    ],
+  })
 })
