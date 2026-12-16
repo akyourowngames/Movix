@@ -243,7 +243,7 @@ Import the repo into Vercel, add the environment variables, and deploy. No datab
 | `GET /api/catalog` | Catalogue rows by category / type |
 | `GET /api/search?q=&limit=&lang=hi\|en` | Language-aware TMDB search; `limit` (max 20) returns card-ready Telegram fields |
 | `POST /api/telegram` | grammY webhook for the CineHindi Telegram bot |
-| `GET /api/telegram/health` | Health ping (hourly GitHub Action + daily Vercel cron fallback); checks Upstash |
+| `GET /api/telegram/health` | Hourly Vercel Schedule health ping; checks Upstash |
 | `GET /api/telegram/title?slug=\|media=&id=` | Resolve a Telegram card by slug or TMDB id |
 | `GET /api/telegram/downloads?media=&id=` | Structured direct mirrors from HDHub4u, WorldFree4u, KatMovieHD and NextDrive |
 | `GET /api/telegram/channel` | Daily channel drop (cron-authorised, trending title) |
@@ -288,7 +288,7 @@ ADMIN_IDS=9291261808
 - `SITE` is the public origin the bot links to and calls for `/api/search`, `/api/catalog` and `/api/telegram/title`.
 - `REDIS_URL` accepts an Upstash **REST** URL, optionally with the token embedded as `https://default:<token>@host.upstash.io`; or use `REDIS_TOKEN` beside a plain REST URL. On Vercel, the Upstash for Redis integration injects `KV_REST_API_URL` + `KV_REST_API_TOKEN` automatically and those are honoured too (the integration's `rediss://` `REDIS_URL` still works because the REST pair is preferred).
 - Optional: `TG_CHANNEL_ID` (defaults to `@cinehindi_official`) and `CRON_SECRET` (Vercel cron bearer secret). When `CRON_SECRET` is unset, `/api/telegram/channel` accepts requests bearing Vercel Cron's `vercel-cron/1.0` user agent plus `x-vercel-cron-schedule` header (or `Authorization: Bearer $CRON_SECRET` when set).
-- Scheduling: Vercel Hobby rejects sub-daily cron expressions, so `vercel.json` ships a daily `/api/telegram/channel` drop (03:30 UTC = 09:00 IST) and a daily `/api/telegram/health` ping, while [`.github/workflows/telegram-health.yml`](./.github/workflows/telegram-health.yml) pings `/api/telegram/health` **hourly**. On Vercel Pro, change the health schedule in `vercel.json` to `0 * * * *` and delete the workflow if you want everything inside Vercel Cron.
+- Scheduling: Vercel's legacy Cron Jobs on Hobby reject sub-daily expressions, so the daily `/api/telegram/channel` drop (03:30 UTC = 09:00 IST) uses `crons`, while the hourly `/api/telegram/health` ping uses Vercel **Schedules** (`schedules.telegram-health-hourly`, `0 * * * *`), which supports hourly on Hobby (15-minute minimum).
 
 **Deploy / enable**
 

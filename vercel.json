@@ -2,12 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/telegram/health",
-      "schedule": "0 4 * * *"
-    },
-    {
       "path": "/api/telegram/channel",
       "schedule": "30 3 * * *"
     }
-  ]
+  ],
+  "schedules": {
+    "telegram-health-hourly": {
+      "schedule": "0 * * * *",
+      "path": "/api/telegram/health",
+      "requestMethod": "GET"
+    }
+  }
 }
