@@ -25,6 +25,7 @@ import {
   siteKeyboard,
 } from './format'
 import { normalizeSearchQuery } from './match'
+import { isGroupChatType, shouldSkipGroupText } from './groupGate'
 import {
   bumpStat,
   rateLimitSearch,
@@ -101,6 +102,35 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     }
   }
 
+  const replyEphemeral = async (
+    ctx: Context,
+    text: string,
+    extra?: Record<string, unknown>
+  ): Promise<void> => {
+    const sent = await ctx.reply(text, extra as never)
+    if (ctx.chat?.id) {
+      scheduleDelete(ctx.chat.id, [(sent as { message_id?: number } | null)?.message_id])
+    }
+  }
+
+  // Everything in DMs and the discussion group is ephemeral: every incoming
+  // human message (text, media, commands) is removed after the delay. Channel
+  // posts, channel auto-forwards and other bots' messages are never touched.
+  bot.use(async (ctx, next) => {
+    const message = ctx.message
+    const chat = ctx.chat
+    if (
+      message &&
+      chat &&
+      chat.type !== 'channel' &&
+      !message.is_automatic_forward &&
+      !ctx.from?.is_bot
+    ) {
+      scheduleDelete(chat.id, [message.message_id])
+    }
+    await next()
+  })
+
   const respondWithFailure = async (ctx: Context, kind: HandlerKind, name: string): Promise<void> => {
     if (kind === 'inline') {
       try {
@@ -130,10 +160,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       const sent = await ctx.api.sendMessage(chatId, SITE_DOWN_TEXT, {
         reply_markup: siteKeyboard(site),
       })
-      scheduleDelete(chatId, [
-        ctx.message?.message_id,
-        (sent as { message_id?: number } | null)?.message_id,
-      ])
+      scheduleDelete(chatId, [(sent as { message_id?: number } | null)?.message_id])
     } catch (error) {
       console.error('[telegram] failure reply failed', name, error)
     }
@@ -152,7 +179,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
 
   const requireAdmin = async (ctx: Context): Promise<boolean> => {
     if (isAdmin(ctx.from?.id)) return true
-    await ctx.reply(ADMIN_ONLY_TEXT)
+    await replyEphemeral(ctx, ADMIN_ONLY_TEXT)
     return false
   }
 
@@ -160,12 +187,13 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     ctx: Context,
     chatId: number | string,
     rawQuery: string,
-    options: { logMissing: boolean; userMessageId?: number }
+    options: { logMissing: boolean; group?: boolean }
   ): Promise<void> => {
     const normalized = normalizeSearchQuery(rawQuery)
     if (!normalized) {
+      if (options.group) return
       const message = await ctx.api.sendMessage(chatId, 'Type a film name to search.')
-      scheduleDelete(chatId, [options.userMessageId, message.message_id])
+      scheduleDelete(chatId, [message.message_id])
       return
     }
 
@@ -173,7 +201,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     const limit = await rateLimitSearch(userId)
     if (!limit.success) {
       const message = await ctx.api.sendMessage(chatId, RATE_LIMIT_TEXT)
-      scheduleDelete(chatId, [options.userMessageId, message.message_id])
+      scheduleDelete(chatId, [message.message_id])
       return
     }
 
@@ -182,8 +210,11 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       userId,
       logMissing: options.logMissing,
     })
+    // Groups stay quiet when nothing matches — chatter shouldn't trigger
+    // "Nothing for…" replies; moderation bots and admins handle off-topic talk.
+    if (options.group && decision.kind === 'none') return
     const outcome = await sendSearchOutcome({ api: ctx.api, chatId, site, normalized: query, decision })
-    scheduleDelete(chatId, [options.userMessageId, ...outcome.messageIds])
+    scheduleDelete(chatId, outcome.messageIds)
   }
 
   // /start — intro, or resolve a ?start={slug} deep-link payload.
@@ -192,25 +223,25 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     guard('message', 'start', async (ctx) => {
       const payload = String(ctx.match || '').trim()
       if (!payload) {
-        await ctx.reply(INTRO_TEXT)
+        await replyEphemeral(ctx, INTRO_TEXT)
         return
       }
 
       const parsed = parseTitleSlug(payload)
       if (!parsed) {
-        await ctx.reply(`I couldn't find that title.\n\n${INTRO_TEXT}`)
+        await replyEphemeral(ctx, `I couldn't find that title.\n\n${INTRO_TEXT}`)
         return
       }
 
       const card = await resolveTitle(payload)
       if (!card) {
-        await ctx.reply(`That title isn't on CineHindi right now.\n\n${INTRO_TEXT}`)
+        await replyEphemeral(ctx, `That title isn't on CineHindi right now.\n\n${INTRO_TEXT}`)
         return
       }
 
       if (!ctx.chat?.id) return
       const delivered = await deliverCard(ctx.api, ctx.chat.id, site, card)
-      scheduleDelete(ctx.chat.id, [ctx.message?.message_id, delivered.messageId])
+      scheduleDelete(ctx.chat.id, [delivered.messageId])
     })
   )
 
@@ -218,7 +249,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
   bot.command(
     'help',
     guard('message', 'help', async (ctx) => {
-      await ctx.reply(HELP_TEXT(site, ctx.me.username), {
+      await replyEphemeral(ctx, HELP_TEXT(site, ctx.me.username), {
         parse_mode: 'HTML',
         reply_markup: siteKeyboard(site),
       })
@@ -232,7 +263,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       if (!ctx.chat?.id) return
       const card = await pickRandomTrendingCard()
       const delivered = await deliverCard(ctx.api, ctx.chat.id, site, card)
-      scheduleDelete(ctx.chat.id, [ctx.message?.message_id, delivered.messageId])
+      scheduleDelete(ctx.chat.id, [delivered.messageId])
     })
   )
 
@@ -242,7 +273,7 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     guard('message', 'missing', async (ctx) => {
       if (!(await requireAdmin(ctx))) return
       const entries = await readMissingQueries(20)
-      await ctx.reply(formatMissingList(entries))
+      await replyEphemeral(ctx, formatMissingList(entries))
     })
   )
 
@@ -252,7 +283,8 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     guard('message', 'stats', async (ctx) => {
       if (!(await requireAdmin(ctx))) return
       const stats = await readStats()
-      await ctx.reply(
+      await replyEphemeral(
+        ctx,
         [
           `CineHindi bot stats — ${stats.day} (IST)`,
           `Searches today: ${stats.searchesToday}`,
@@ -276,23 +308,23 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
 
       if (result.ok) {
         if (result.status === 'posted') {
-          await ctx.reply(`Pushed <b>${escapeHtml(result.card.title)}</b> to the channel.`, {
+          await replyEphemeral(ctx, `Pushed <b>${escapeHtml(result.card.title)}</b> to the channel.`, {
             parse_mode: 'HTML',
           })
         } else if (result.reason === 'no_match') {
-          await ctx.reply('No catalogue match to push. Try /push <title>.')
+          await replyEphemeral(ctx, 'No catalogue match to push. Try /push <title>.')
         } else if (result.reason === 'no_fresh_trending') {
-          await ctx.reply('Every trending title was posted in the last 14 days. Try /push <title>.')
+          await replyEphemeral(ctx, 'Every trending title was posted in the last 14 days. Try /push <title>.')
         } else {
-          await ctx.reply('Channel push skipped for today.')
+          await replyEphemeral(ctx, 'Channel push skipped for today.')
         }
         return
       }
 
       if (result.reason === 'site_unavailable') {
-        await ctx.reply(SITE_DOWN_TEXT, { reply_markup: siteKeyboard(site) })
+        await replyEphemeral(ctx, SITE_DOWN_TEXT, { reply_markup: siteKeyboard(site) })
       } else {
-        await ctx.reply("Couldn't post to the channel. Check that the bot is still an admin.")
+        await replyEphemeral(ctx, "Couldn't post to the channel. Check that the bot is still an admin.")
       }
     })
   )
@@ -301,17 +333,29 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
   bot.on(
     'message:text',
     guard('message', 'text-search', async (ctx) => {
-      const text = ctx.message?.text
+      const message = ctx.message
+      const text = message?.text
       if (!text) return
-      if (text.startsWith('/')) {
-        await ctx.reply('Unknown command. Send a film name to search, or tap /help.')
+      const chat = ctx.chat
+      if (!chat?.id) return
+      const isGroup = isGroupChatType(chat.type)
+
+      if (isGroup) {
+        if (message.is_automatic_forward) return
+        if (ctx.from?.is_bot) return
+        if ((message as { via_bot?: unknown }).via_bot) return
+        const origin = (message as { forward_origin?: { type?: string } }).forward_origin
+        if (origin?.type && origin.type !== 'user') return
+        if (text.startsWith('/')) return
+        if (shouldSkipGroupText(text)) return
+      } else if (text.startsWith('/')) {
+        await replyEphemeral(ctx, 'Unknown command. Send a film name to search, or tap /help.')
         return
       }
-      const chatId = ctx.chat?.id
-      if (!chatId) return
-      await runUserSearch(ctx, chatId, text, {
+
+      await runUserSearch(ctx, chat.id, text, {
         logMissing: true,
-        userMessageId: ctx.message?.message_id,
+        group: isGroup,
       })
     })
   )
@@ -409,7 +453,10 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       }
 
       await answerCallbackSafely(ctx)
-      await runUserSearch(ctx, chatId, genre, { logMissing: true })
+      await runUserSearch(ctx, chatId, genre, {
+        logMissing: true,
+        group: isGroupChatType(callback?.message?.chat.type),
+      })
     })
   )
 

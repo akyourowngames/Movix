@@ -28,9 +28,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/watch-party.test.ts tests/gamification.test.ts tests/telegram-match.test.ts tests/telegram-format.test.ts tests/telegram-poster.test.ts && node --import tsx --test tests/telegram-bot.test.ts tests/telegram-inline.test.ts tests/telegram-downloads.test.ts tests/telegram-cleanup.test.ts",
+    "test": "node --test tests/watch-party.test.ts tests/gamification.test.ts tests/telegram-match.test.ts tests/telegram-format.test.ts tests/telegram-poster.test.ts && node --import tsx --test tests/telegram-bot.test.ts tests/telegram-inline.test.ts tests/telegram-downloads.test.ts tests/telegram-cleanup.test.ts tests/telegram-group.test.ts",
     "sports:ingest": "node src/scrapers/sports-agg.mjs",
-    "test:telegram": "node --test tests/telegram-match.test.ts tests/telegram-format.test.ts tests/telegram-poster.test.ts && node --import tsx --test tests/telegram-bot.test.ts tests/telegram-inline.test.ts tests/telegram-downloads.test.ts tests/telegram-cleanup.test.ts",
+    "test:telegram": "node --test tests/telegram-match.test.ts tests/telegram-format.test.ts tests/telegram-poster.test.ts && node --import tsx --test tests/telegram-bot.test.ts tests/telegram-inline.test.ts tests/telegram-downloads.test.ts tests/telegram-cleanup.test.ts tests/telegram-group.test.ts",
     "telegram:webhook": "node scripts/telegram-webhook.mjs"
   },
   "dependencies": {

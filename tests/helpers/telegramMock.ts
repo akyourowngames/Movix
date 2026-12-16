@@ -5,6 +5,7 @@ import type { DownloadPayload, TelegramTitle } from '../../src/lib/telegram/type
 export const SITE = 'https://site.test'
 export const ADMIN_ID = 9291261808
 export const USER_ID = 777001
+export const GROUP_ID = -1005717215865
 
 export const PATHAAN: TelegramTitle = {
   id: 864692,
@@ -372,6 +373,36 @@ export const messageUpdate = (text: string, userId = USER_ID, chatId = userId) =
       from: { id: userId, is_bot: false, first_name: 'Tester' },
       text,
       ...(entities ? { entities } : {}),
+    },
+  } as any
+}
+
+export const groupMessageUpdate = (
+  text: string,
+  options: {
+    userId?: number
+    fromBot?: boolean
+    isAutomaticForward?: boolean
+    forwardOriginType?: string
+  } = {}
+) => {
+  const userId = options.userId ?? USER_ID
+  return {
+    update_id: updateSeq++,
+    message: {
+      message_id: updateSeq,
+      date: Math.floor(Date.now() / 1000),
+      chat: { id: GROUP_ID, type: 'supergroup' as const, title: 'Cinehindi Request' },
+      from: {
+        id: userId,
+        is_bot: Boolean(options.fromBot),
+        first_name: options.fromBot ? 'ModBot' : 'Member',
+      },
+      text,
+      ...(options.isAutomaticForward ? { is_automatic_forward: true } : {}),
+      ...(options.forwardOriginType
+        ? { forward_origin: { type: options.forwardOriginType, date: Math.floor(Date.now() / 1000) } }
+        : {}),
     },
   } as any
 }
