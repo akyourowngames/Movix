@@ -243,7 +243,7 @@ Import the repo into Vercel, add the environment variables, and deploy. No datab
 | `GET /api/catalog` | Catalogue rows by category / type |
 | `GET /api/search?q=&limit=&lang=hi\|en` | Language-aware TMDB search; `limit` (max 20) returns card-ready Telegram fields |
 | `POST /api/telegram` | grammY webhook for the CineHindi Telegram bot |
-| `GET /api/telegram/health` | Hourly Vercel cron health ping (Upstash check) |
+| `GET /api/telegram/health` | Health ping (hourly GitHub Action + daily Vercel cron fallback); checks Upstash |
 | `GET /api/telegram/title?slug=\|media=&id=` | Resolve a Telegram card by slug or TMDB id |
 | `GET /api/telegram/channel` | Daily channel drop (cron-authorised, trending title) |
 | `GET /watch/{slug}` · `GET /download/{slug}` | Attribution redirects to the title/download page |
