@@ -300,7 +300,7 @@ ADMIN_IDS=9291261808
    ```
 4. In **@BotFather → `/setinline` → `@cinehinid_bot`**, enable inline mode with a placeholder such as `Search CineHindi films…` (Telegram has no Bot API call for this switch).
 5. Keep the bot an admin in `@cinehindi_official` with post rights for daily channel cards and `/push`.
-6. Add `@cinehinid_bot` to the linked discussion group (**Cinehindi Request**) and promote it to admin with **Delete Messages**. Admin status lets it read every message (no @mention needed) and clean up the chat. In @BotFather, `/setprivacy` → Disable is also recommended before adding it.
+6. Add `@cinehinid_bot` to the linked discussion group (**Cinehindi Request**) and promote it to admin with **Delete Messages**. Admin status lets it read every message (no @mention needed) and clean up the chat. In @BotFather, `/setprivacy` → Disable is also recommended; if the bot was **already in the group when you changed privacy**, remove it from the group and add it again (Telegram caches the privacy setting at join time), then re-promote.
 
 **Search flow**
 
@@ -316,8 +316,8 @@ ADMIN_IDS=9291261808
 - Caption: `<b>{title}</b> ({year})` / `{languages} · {quality} · {runtime}` / one-line tagline (≤120 chars) / up to 3 genres.
 - Keyboard: two rows — `[▶ Watch now] [⬇ Download]` then `[More like this] [Share]`. Watch opens `{SITE}/watch/{slug}` with `utm_source=telegram&utm_medium=bot`; Share uses `t.me/share/url?url=…`; More like this repeats the search with the primary genre.
 - **Download stays inside Telegram**: `⬇ Download` opens a provider menu (`NextDrive`, `HDHub4u`, `WorldFree4u`, `KatMovieHD` — only sources that returned mirrors), backed by `/api/telegram/downloads` and cached in Redis for 10 minutes. Tapping a source replies with direct mirror URL buttons (`1080p · 2.4GB`, …) instead of sending users to the CineHindi download page. No mirrors → a `▶ Watch now` button.
-- **Auto-delete after 30 seconds (everything outside the channel)**: in private chats and the discussion group, every incoming human message (text, media, commands, forwards) and every bot reply — cards, alternates, not-found, download menus, `/help`, `/start`, admin replies, errors — is deleted via `deleteMessage` using `waitUntil` from `@vercel/functions` (webhook `maxDuration = 60`). **Channel posts are never auto-deleted** (daily drops and `/push` stay in `@cinehindi_official` for the owner to manage). Linked-channel auto-forwards and other bots' messages (captcha/welcome) are left untouched; inline-mode messages cannot be deleted through the Bot API.
-- **Discussion group mode (Cinehindi Request)**: being a group admin means bare titles work without mentioning the bot. A group gate ignores greetings/small talk (`hi`, `thanks`, `good morning`, …), links, `@mentions`, promo phrases, phone numbers, channel forwards, messages sent via bots and channel auto-forwards. A genuine title query is searched normally; if no title matches, the group stays silent (no “Nothing for…” noise) while the request message still auto-deletes after 30s. Close matches still post alternates.
+- **Instant request deletion + 20-second bot replies (everything outside the channel)**: in private chats and the discussion group, every incoming human message (text, media, commands, forwards) is deleted **immediately** on receipt, and every bot reply — cards, alternates, not-found, download menus, `/help`, `/start`, admin replies, errors — is deleted after **20 seconds** via `deleteMessage` using `waitUntil` from `@vercel/functions` (webhook `maxDuration = 60`). **Channel posts are never auto-deleted** (daily drops and `/push` stay in `@cinehindi_official` for the owner to manage). Channel auto-forwards, channel-identity posts (`sender_chat` / 777000) and other bots' messages (captcha/welcome) are never searched or deleted; inline-mode messages cannot be deleted through the Bot API.
+- **Discussion group mode (Cinehindi Request)**: being a group admin means bare titles work without mentioning the bot. A group gate ignores greetings/small talk (`hi`, `thanks`, `good morning`, …), links, `@mentions`, promo phrases, phone numbers, channel forwards, messages sent via bots and channel auto-forwards. A genuine title query is searched normally; if no title matches, the group stays silent (no “Nothing for…” noise) while the request message is deleted instantly. Close matches still post alternates.
 - Inline queries return up to 20 `InlineQueryResultPhoto` items (10 per page with `next_offset`, `cache_time: 300`, `is_personal: false`, `id = slug`, `thumb_url = poster`). Inline results are cached 5 minutes; tapping Download on an inline card edits its caption into the provider/mirror buttons.
 - `/watch/{slug}` redirects to the real title page and bumps watch clicks when the UTM tags match Telegram. Download clicks are counted when `⬇ Download` is tapped; the legacy `/download/{slug}` redirect remains for compatibility.
 
@@ -327,7 +327,7 @@ The `03:30 UTC` cron picks a trending title not posted in the last 14 days, send
 
 **Discussion group moderation (Cinehindi Request)**
 
-The bot itself handles film search and 30s cleanup; add these to keep chat/spam/promos under control:
+The bot itself handles film search and instant request deletion + 20s reply cleanup; add these to keep chat/spam/promos under control:
 
 1. **Telegram built-in controls** (no bot): Group Settings → enable **Approve New Members** if open to public; Permissions → restrict **Send links** / **Forward messages** for regular members; enable **Slow Mode** (e.g. 10–30s); turn on **Aggressive Anti-Spam** if available; pin a rules message.
 2. **Rose — `@MissRose_bot`** (free, rules/moderation): add to the group and promote to admin. In the group, open `/help` for its menu; typical setup: `/setwelcome …`, `/setflood 5`, `/setfloodmode mute 1h`, `/lock links`, `/lock forward`, `/addblocklist <word>`, `/captcha on`.
@@ -340,7 +340,7 @@ The bot itself handles film search and 30s cleanup; add these to keep chat/spam/
 npm run test:telegram
 ```
 
-Covers normalization/transliteration, scoring thresholds and tie-breaks, caption/keyboard URLs, poster compression + 404 fallback, download provider menus + direct mirror links, 30-second auto-delete scheduling (chats/groups only, never channel), discussion-group search without mentions + spam/chat gate, mocked end-to-end command/search/inline/callback flows, site-down replies and admin gating.
+Covers normalization/transliteration, scoring thresholds and tie-breaks, caption/keyboard URLs, poster compression + 404 fallback, download provider menus + direct mirror links, instant user-message deletion + 20-second reply scheduling (chats/groups only, never channel), discussion-group search without mentions + spam/chat gate + channel-origin protection, mocked end-to-end command/search/inline/callback flows, site-down replies and admin gating.
 
 ---
 

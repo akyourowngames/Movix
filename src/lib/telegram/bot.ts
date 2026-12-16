@@ -25,7 +25,7 @@ import {
   siteKeyboard,
 } from './format'
 import { normalizeSearchQuery } from './match'
-import { isGroupChatType, shouldSkipGroupText } from './groupGate'
+import { isGroupChatType, isProtectedGroupMessage, shouldSkipGroupText } from './groupGate'
 import {
   bumpStat,
   rateLimitSearch,
@@ -113,9 +113,9 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
     }
   }
 
-  // Everything in DMs and the discussion group is ephemeral: every incoming
-  // human message (text, media, commands) is removed after the delay. Channel
-  // posts, channel auto-forwards and other bots' messages are never touched.
+  // Every human message in DMs and the discussion group disappears instantly;
+  // bot replies are scheduled for cleanup. Channel-origin posts, other bots'
+  // messages (captcha/welcome) and channel auto-forwards are never touched.
   bot.use(async (ctx, next) => {
     const message = ctx.message
     const chat = ctx.chat
@@ -123,10 +123,16 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       message &&
       chat &&
       chat.type !== 'channel' &&
-      !message.is_automatic_forward &&
-      !ctx.from?.is_bot
+      !isProtectedGroupMessage(
+        message as { is_automatic_forward?: boolean; sender_chat?: unknown },
+        ctx.from
+      )
     ) {
-      scheduleDelete(chat.id, [message.message_id])
+      try {
+        await bot.api.deleteMessage(chat.id, message.message_id)
+      } catch {
+        // Missing delete rights in a group — still answer the request.
+      }
     }
     await next()
   })
@@ -341,8 +347,14 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       const isGroup = isGroupChatType(chat.type)
 
       if (isGroup) {
-        if (message.is_automatic_forward) return
-        if (ctx.from?.is_bot) return
+        if (
+          isProtectedGroupMessage(
+            message as { is_automatic_forward?: boolean; sender_chat?: unknown },
+            ctx.from
+          )
+        ) {
+          return
+        }
         if ((message as { via_bot?: unknown }).via_bot) return
         const origin = (message as { forward_origin?: { type?: string } }).forward_origin
         if (origin?.type && origin.type !== 'user') return

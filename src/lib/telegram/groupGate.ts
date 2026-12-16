@@ -3,6 +3,28 @@ import { normalizeQuery } from './slug.ts'
 export const isGroupChatType = (type: string | undefined): boolean =>
   type === 'group' || type === 'supergroup'
 
+interface ProtectedMessageLike {
+  is_automatic_forward?: boolean
+  sender_chat?: unknown
+}
+
+/**
+ * Channel-origin posts (linked-channel auto-forwards, posts sent as a chat or
+ * channel identity, Telegram's 777000 service account) and messages from bots
+ * must never be searched or auto-deleted — channel content is owner-managed
+ * and other bots (captcha/welcome) need their messages to stay.
+ */
+export const isProtectedGroupMessage = (
+  message: ProtectedMessageLike,
+  from?: { id?: number; is_bot?: boolean } | null
+): boolean =>
+  Boolean(
+    message.is_automatic_forward ||
+      message.sender_chat ||
+      from?.is_bot ||
+      from?.id === 777000
+  )
+
 const CASUAL_PHRASES = new Set([
   'hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'heyy', 'yo', 'sup', 'wassup', 'gm', 'gn',
   'good morning', 'good night', 'good evening', 'good afternoon', 'good day',

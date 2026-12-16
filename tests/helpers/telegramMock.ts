@@ -384,9 +384,11 @@ export const groupMessageUpdate = (
     fromBot?: boolean
     isAutomaticForward?: boolean
     forwardOriginType?: string
+    fromId?: number
+    senderChat?: boolean
   } = {}
 ) => {
-  const userId = options.userId ?? USER_ID
+  const userId = options.fromId ?? options.userId ?? USER_ID
   return {
     update_id: updateSeq++,
     message: {
@@ -396,9 +398,19 @@ export const groupMessageUpdate = (
       from: {
         id: userId,
         is_bot: Boolean(options.fromBot),
-        first_name: options.fromBot ? 'ModBot' : 'Member',
+        first_name: options.fromBot ? 'ModBot' : userId === 777000 ? 'Telegram' : 'Member',
       },
       text,
+      ...(options.senderChat
+        ? {
+            sender_chat: {
+              id: -1005610261596,
+              type: 'channel' as const,
+              title: 'Cinehindi',
+              username: 'cinehindi_official',
+            },
+          }
+        : {}),
       ...(options.isAutomaticForward ? { is_automatic_forward: true } : {}),
       ...(options.forwardOriginType
         ? { forward_origin: { type: options.forwardOriginType, date: Math.floor(Date.now() / 1000) } }

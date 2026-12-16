@@ -1,6 +1,6 @@
 import test, { afterEach, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { shouldSkipGroupText } from '../src/lib/telegram/groupGate.ts'
+import { isProtectedGroupMessage, shouldSkipGroupText } from '../src/lib/telegram/groupGate.ts'
 import {
   GROUP_ID,
   PATHAAN,
@@ -14,7 +14,7 @@ import {
   tgCalls,
 } from './helpers/telegramMock.ts'
 
-const DELETE_TEST_MS = 250
+const REPLY_DELETE_TEST_MS = 250
 
 beforeEach(async () => {
   await flushBackground()
@@ -60,8 +60,16 @@ test('group gate: allows titles, skips greetings, promos and chatter', () => {
   }
 })
 
-test('group: bare movie name searches without any @mention and everything deletes', async () => {
-  const bot = await freshBot({ autoDeleteMs: DELETE_TEST_MS })
+test('protected messages: channel auto-posts, sender_chat, 777000 and bots', () => {
+  assert.equal(isProtectedGroupMessage({ is_automatic_forward: true }, { id: 555, is_bot: false }), true)
+  assert.equal(isProtectedGroupMessage({ sender_chat: { id: -100 } }, { id: 555, is_bot: false }), true)
+  assert.equal(isProtectedGroupMessage({}, { id: 777000, is_bot: false }), true)
+  assert.equal(isProtectedGroupMessage({}, { id: 555, is_bot: true }), true)
+  assert.equal(isProtectedGroupMessage({}, { id: 555, is_bot: false }), false)
+})
+
+test('group: bare movie name searches without @mention, deletes request instantly, card in 20s', async () => {
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
   const update = groupMessageUpdate('  Pathaan!!  ')
   await bot.handleUpdate(update)
 
@@ -74,16 +82,20 @@ test('group: bare movie name searches without any @mention and everything delete
   assert.equal(String(photo.payload.chat_id), String(GROUP_ID))
   assert.match(photo.payload.caption, /^<b>Pathaan<\/b> \(2023\)/)
 
-  assert.equal(backgroundTasks.length, 2, 'request + bot card')
+  const instant = tgCalls('deleteMessage')
+  assert.equal(instant.length, 1, 'request deleted immediately')
+  assert.equal(instant[0].payload.message_id, update.message.message_id)
+  assert.equal(String(instant[0].payload.chat_id), String(GROUP_ID))
+  assert.equal(backgroundTasks.length, 1, 'only the card cleanup is deferred')
+
   await flushBackground()
   const deletes = tgCalls('deleteMessage')
   assert.equal(deletes.length, 2)
   assert.equal(deletes.every((call) => String(call.payload.chat_id) === String(GROUP_ID)), true)
-  assert.ok(deletes.some((call) => call.payload.message_id === update.message.message_id))
 })
 
-test('group: greetings, small talk and spam never call the site or reply, and still auto-delete', async () => {
-  const bot = await freshBot({ autoDeleteMs: DELETE_TEST_MS })
+test('group: greetings, small talk and spam are ignored and deleted instantly, no replies', async () => {
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
   const texts = [
     'hi',
     'Hello everyone',
@@ -103,32 +115,38 @@ test('group: greetings, small talk and spam never call the site or reply, and st
   assert.equal(siteCalls().length, 0)
   assert.equal(tgCalls('sendPhoto').length, 0)
   assert.equal(tgCalls('sendMessage').length, 0)
-  assert.equal(backgroundTasks.length, texts.length, 'every human message is scheduled for cleanup')
+  assert.equal(backgroundTasks.length, 0)
 
-  await flushBackground()
   const deletes = tgCalls('deleteMessage')
-  assert.equal(deletes.length, texts.length)
+  assert.equal(deletes.length, texts.length, 'every human message deleted instantly')
   assert.equal(deletes.every((call) => String(call.payload.chat_id) === String(GROUP_ID)), true)
   const deletedIds = new Set(deletes.map((call) => call.payload.message_id))
   for (const update of updates) assert.ok(deletedIds.has(update.message.message_id))
 })
 
-test('group: channel auto-forwards and other bots are left alone; human forwards/commands still expire', async () => {
-  const bot = await freshBot({ autoDeleteMs: DELETE_TEST_MS })
+test('group: channel-origin posts and bots are never searched or deleted', async () => {
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
+  await bot.handleUpdate(groupMessageUpdate('welcome to cine ma hindi', { fromId: 777000, senderChat: true }))
   await bot.handleUpdate(groupMessageUpdate('pathaan', { isAutomaticForward: true }))
   await bot.handleUpdate(groupMessageUpdate('pathaan', { fromBot: true }))
-  assert.equal(backgroundTasks.length, 0, 'channel auto-posts and bots are never deleted')
+  await bot.handleUpdate(groupMessageUpdate('pathaan', { senderChat: true }))
 
+  assert.equal(siteCalls().length, 0)
+  assert.equal(tgCalls('deleteMessage').length, 0)
+  assert.equal(tgCalls('sendPhoto').length + tgCalls('sendMessage').length, 0)
+  assert.equal(backgroundTasks.length, 0)
+})
+
+test('group: human channel forwards and unknown commands are not searched but delete instantly', async () => {
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
   const forward = groupMessageUpdate('pathaan', { forwardOriginType: 'channel' })
   const unknown = groupMessageUpdate('/unknowncommand')
   await bot.handleUpdate(forward)
   await bot.handleUpdate(unknown)
-  assert.equal(backgroundTasks.length, 2)
 
   assert.equal(siteCalls().length, 0)
   assert.equal(tgCalls('sendPhoto').length + tgCalls('sendMessage').length, 0)
-
-  await flushBackground()
+  assert.equal(backgroundTasks.length, 0)
   const deletes = tgCalls('deleteMessage')
   assert.equal(deletes.length, 2)
   const ids = new Set(deletes.map((call) => call.payload.message_id))
@@ -136,7 +154,7 @@ test('group: channel auto-forwards and other bots are left alone; human forwards
   assert.ok(ids.has(unknown.message.message_id))
 })
 
-test('group: no match stays silent but the request message still auto-deletes', async () => {
+test('group: no match stays silent, request deleted instantly', async () => {
   mockState.searchResults = [
     {
       ...PATHAAN,
@@ -147,35 +165,34 @@ test('group: no match stays silent but the request message still auto-deletes', 
       transliterated_title: 'Completely Different',
     },
   ]
-  const bot = await freshBot({ autoDeleteMs: DELETE_TEST_MS })
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
   const update = groupMessageUpdate('zzzzqqqq')
   await bot.handleUpdate(update)
 
   assert.equal(siteCalls().filter((call) => call.url.includes('/api/search?')).length, 1)
   assert.equal(tgCalls('sendMessage').length, 0)
   assert.equal(tgCalls('sendPhoto').length, 0)
-  assert.equal(backgroundTasks.length, 1)
-
-  await flushBackground()
+  assert.equal(backgroundTasks.length, 0)
   const deletes = tgCalls('deleteMessage')
   assert.equal(deletes.length, 1)
   assert.equal(deletes[0].payload.message_id, update.message.message_id)
 })
 
-test('group: close matches still post numbered alternates and auto-delete', async () => {
+test('group: close matches still post numbered alternates, request instant, reply scheduled', async () => {
   mockState.searchResults = [1, 2, 3].map((id) => ({
     ...PATHAAN,
     id,
     slug: `pathaan-${id}-movie`,
   }))
-  const bot = await freshBot({ autoDeleteMs: DELETE_TEST_MS })
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
   await bot.handleUpdate(groupMessageUpdate('pat'))
 
   const reply = tgCalls('sendMessage')[0]
   assert.ok(reply)
   assert.equal(String(reply.payload.chat_id), String(GROUP_ID))
   assert.match(reply.payload.text, /^Closest matches —\n1\. Pathaan \(2023\)/)
-  assert.equal(backgroundTasks.length, 2)
+  assert.equal(tgCalls('deleteMessage').length, 1)
+  assert.equal(backgroundTasks.length, 1)
   await flushBackground()
   assert.equal(tgCalls('deleteMessage').length, 2)
 })

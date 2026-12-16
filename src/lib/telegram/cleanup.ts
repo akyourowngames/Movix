@@ -1,7 +1,7 @@
 import { waitUntil as vercelWaitUntil } from '@vercel/functions'
 import type { Api } from 'grammy'
 
-export const AUTO_DELETE_MS = 30_000
+export const AUTO_DELETE_MS = 20_000
 
 export type WaitUntilFn = (promise: Promise<unknown>) => void
 

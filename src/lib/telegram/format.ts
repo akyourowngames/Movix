@@ -216,7 +216,7 @@ export const HELP_TEXT = (site: string, botUsername?: string): string => {
   return [
     '<b>How to search</b>',
     'Send any film or show name — I’ll match the closest title and give you watch and download buttons.',
-    'Tap ⬇ Download to pick a source (NextDrive, HubDrive, and more) and get direct links. Movie cards clean themselves up after 30 seconds.',
+    'Tap ⬇ Download to pick a source (NextDrive, HubDrive, and more) and get direct links. Movie cards clean themselves up after 20 seconds.',
     '',
     '<b>Inline mode</b>',
     `Type ${escapeHtml(inlineExample)} in any chat to share a title card without leaving the conversation.`,
