@@ -1,0 +1,19 @@
+name: Telegram bot health ping
+
+on:
+  schedule:
+    # Hourly. Vercel Hobby only allows daily built-in crons, so GitHub Actions
+    # covers the hourly liveness check while vercel.json keeps the daily crons.
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping /api/telegram/health
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error --max-time 20 \
+            "https://cine-hindi.vercel.app/api/telegram/health"

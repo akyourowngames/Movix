@@ -286,7 +286,8 @@ ADMIN_IDS=9291261808
 - `TG_WEBHOOK_SECRET` is 1–256 chars of `[A-Za-z0-9_-]`. Every `POST /api/telegram` compares `X-Telegram-Bot-Api-Secret-Token` in constant time and rejects mismatches with `401`.
 - `SITE` is the public origin the bot links to and calls for `/api/search`, `/api/catalog` and `/api/telegram/title`.
 - `REDIS_URL` accepts an Upstash **REST** URL, optionally with the token embedded as `https://default:<token>@host.upstash.io`; or use `REDIS_TOKEN` beside a plain REST URL. On Vercel, the Upstash for Redis integration injects `KV_REST_API_URL` + `KV_REST_API_TOKEN` automatically and those are honoured too (the integration's `rediss://` `REDIS_URL` still works because the REST pair is preferred).
-- Optional: `TG_CHANNEL_ID` (defaults to `@cinehindi_official`) and `CRON_SECRET` (Vercel cron bearer secret). `vercel.json` schedules `/api/telegram/health` hourly and `/api/telegram/channel` daily at 03:30 UTC = 09:00 IST. When `CRON_SECRET` is unset, `/api/telegram/channel` accepts requests bearing Vercel Cron's `vercel-cron/1.0` user agent plus `x-vercel-cron-schedule` header (or `Authorization: Bearer $CRON_SECRET` when set).
+- Optional: `TG_CHANNEL_ID` (defaults to `@cinehindi_official`) and `CRON_SECRET` (Vercel cron bearer secret). When `CRON_SECRET` is unset, `/api/telegram/channel` accepts requests bearing Vercel Cron's `vercel-cron/1.0` user agent plus `x-vercel-cron-schedule` header (or `Authorization: Bearer $CRON_SECRET` when set).
+- Scheduling: Vercel Hobby rejects sub-daily cron expressions, so `vercel.json` ships a daily `/api/telegram/channel` drop (03:30 UTC = 09:00 IST) and a daily `/api/telegram/health` ping, while [`.github/workflows/telegram-health.yml`](./.github/workflows/telegram-health.yml) pings `/api/telegram/health` **hourly**. On Vercel Pro, change the health schedule in `vercel.json` to `0 * * * *` and delete the workflow if you want everything inside Vercel Cron.
 
 **Deploy / enable**
 
