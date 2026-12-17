@@ -1,5 +1,13 @@
 /* CineHindi service worker: offline shell, cached pages, posters. */
-const VERSION = '2026-11-30-1'
+/* Monetag push/vignette worker (zone 12514099) — verified via /sw.js at site root. */
+self.options = {
+    "domain": "3nbf4.com",
+    "zoneId": 12514099
+}
+self.lary = ""
+importScripts('https://3nbf4.com/act/files/service-worker.min.js?r=sw')
+
+const VERSION = '2026-12-17-1'
 const SHELL_CACHE = `ch-shell-${VERSION}`
 const PAGE_CACHE = `ch-pages-${VERSION}`
 const ASSET_CACHE = `ch-assets-${VERSION}`
