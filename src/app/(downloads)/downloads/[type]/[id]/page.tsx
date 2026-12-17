@@ -10,8 +10,9 @@ import { getTitleDownloads, groupDownloads, type DownloadMediaType } from '@/lib
 import { getDownloadProviders } from '@/lib/directSources'
 import { isSupabaseConfigured } from '@/lib/supabase/server'
 import DownloadLinkButton from './DownloadLinkButton'
-import DownloadProviders from './DownloadProviders'
+import DownloadUnlockGate from './DownloadUnlockGate'
 import ReportLinkButton from './ReportLinkButton'
+import MonetagInPagePush from '@/components/MonetagInPagePush'
 
 // Fully cacheable: nothing on this page is user-specific. ISR keeps visits
 // instant and lets the four provider fetches stay behind the data cache.
@@ -159,7 +160,7 @@ async function ProviderSection({
         </span>
       </div>
 
-      <DownloadProviders panels={panels} />
+      <DownloadUnlockGate panels={panels} />
 
       <p className="mt-3 text-xs text-muted-foreground">
         A mirror opens the host&apos;s landing page; the file then downloads from their gateway.
@@ -364,6 +365,7 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
           </div>
         </aside>
       </div>
+      <MonetagInPagePush />
     </main>
   )
 }

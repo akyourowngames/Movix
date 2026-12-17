@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getTVDetails } from '@/lib/tmdb'
+import MonetagInPagePush from '@/components/MonetagInPagePush'
 
 export default async function TVLayout({
   children,
@@ -14,5 +15,10 @@ export default async function TVLayout({
     notFound()
   }
 
-  return children
+  return (
+    <>
+      {children}
+      <MonetagInPagePush />
+    </>
+  )
 }
