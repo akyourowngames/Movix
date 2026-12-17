@@ -63,7 +63,12 @@ export async function POST(request: NextRequest) {
     payload = {}
   }
 
-  const event = payload.event === 'page_view' ? 'page_view' : 'heartbeat'
+  const event =
+    payload.event === 'page_view'
+      ? 'page_view'
+      : payload.event === 'download_unlock'
+        ? 'download_unlock'
+        : 'heartbeat'
   const path = safePath(payload.path)
   if (!path) return new NextResponse(null, { status: 204 })
 

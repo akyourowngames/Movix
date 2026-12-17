@@ -51,6 +51,16 @@ export default function Footer() {
               <li><Link href="/profile" className="text-muted-foreground hover:text-primary transition-colors">{l('My Profile', 'मेरा प्रोफ़ाइल')}</Link></li>
               <li><Link href="/leaderboard" className="text-muted-foreground hover:text-primary transition-colors">{l('Leaderboard', 'लीडरबोर्ड')}</Link></li>
               <li><Link href="/roadmap" className="text-muted-foreground hover:text-primary transition-colors">{l('Roadmap', 'रोडमैप')}</Link></li>
+              <li>
+                <a
+                  href="https://t.me/cinehindi_official"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-primary transition-colors"
+                >
+                  {l('Telegram Channel', 'टेलीग्राम चैनल')}
+                </a>
+              </li>
               <li><Link href="/privacy" className="text-muted-foreground hover:text-primary transition-colors">{l('Privacy', 'गोपनीयता')}</Link></li>
               <li>
                 <FeedbackTrigger className="text-muted-foreground hover:text-primary transition-colors">

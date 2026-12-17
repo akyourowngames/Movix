@@ -27,6 +27,14 @@ export default function DownloadUnlockGate({ panels }: { panels: ProviderPanel[]
     } catch {
       // Persisting is best-effort.
     }
+    void fetch('/api/pulse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'download_unlock', path: window.location.pathname }),
+      keepalive: true,
+    }).catch(() => {
+      // Analytics is best-effort and must never block the unlock.
+    })
     setUnlocked(true)
   }, [])
 
