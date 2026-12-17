@@ -5,17 +5,19 @@ import {
   Activity,
   CalendarDays,
   Clock3,
+  Download,
   Eye,
   Globe2,
   Link2,
   MonitorSmartphone,
+  MousePointerClick,
   RefreshCw,
   UserCheck,
   UserRound,
   Users,
   UserX,
 } from 'lucide-react'
-import type { AnalyticsOverview } from '@/lib/analytics'
+import { emptyAnalyticsOverview, type AnalyticsOverview } from '@/lib/analytics'
 
 const number = new Intl.NumberFormat('en-IN')
 
@@ -102,6 +104,7 @@ export default function AnalyticsDashboard({
   }, [refresh])
 
   const hourly = data.hourly || []
+  const downloads = data.downloads ?? emptyAnalyticsOverview.downloads
   const maxHourlyUsers = Math.max(1, ...hourly.map((point) => point.users))
   const last24Users = hourly.reduce((sum, point) => sum + point.users, 0)
   const last24Views = hourly.reduce((sum, point) => sum + point.views, 0)
@@ -204,6 +207,22 @@ export default function AnalyticsDashboard({
           detail={`${formatNumber(data.active_30m.authenticated)} signed in • ${formatNumber(
             data.active_30m.anonymous
           )} guests`}
+        />
+        <StatCard
+          icon={<Download className="h-5 w-5" />}
+          label="Download unlocks today"
+          value={formatNumber(downloads.unlocks_today)}
+          detail={`${formatNumber(downloads.unlocks_7d)} in 7 days • ${formatNumber(
+            downloads.unlockers_7d
+          )} unique unlockers`}
+        />
+        <StatCard
+          icon={<MousePointerClick className="h-5 w-5" />}
+          label="Unlock conversion · 7d"
+          value={`${downloads.conversion_7d}%`}
+          detail={`${formatNumber(downloads.unlockers_7d)} unlocked of ${formatNumber(
+            downloads.download_visitors_7d
+          )} download-page visitors`}
         />
       </section>
 

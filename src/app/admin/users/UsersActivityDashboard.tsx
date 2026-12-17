@@ -8,6 +8,7 @@ import {
   Clock3,
   Film,
   Flame,
+  Globe2,
   History as HistoryIcon,
   RefreshCw,
   Search,
@@ -37,6 +38,11 @@ export interface ActivityUser {
   titles_completed: number
   history_count: number
   resume_count: number
+  countries?: Array<{
+    country: string
+    sessions: number
+    last_seen?: string | null
+  }>
   now_playing: {
     title?: string | null
     media_type?: string | null
@@ -67,6 +73,11 @@ export interface ActivityPayload {
     watch_seconds_7d: number
     total_sessions: number
     total_xp: number
+    countries?: Array<{
+      country: string
+      users: number
+      sessions: number
+    }>
   }
   users: ActivityUser[]
 }
@@ -124,6 +135,35 @@ const sessionLabel = (entry: {
 const statCard =
   'rounded-2xl border border-white/10 bg-card/70 p-4 transition-colors hover:border-white/20'
 
+const flagEmoji = (code: string | null | undefined): string => {
+  const cc = (code || '').trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(cc)) return '🌐'
+  return String.fromCodePoint(...[...cc].map((char) => 0x1f1e6 + char.charCodeAt(0) - 65))
+}
+
+type RegionNames = { of: (code: string) => string | undefined }
+let regionNames: RegionNames | null = null
+try {
+  const DisplayNames = (
+    Intl as unknown as {
+      DisplayNames?: new (locales: string[], options: { type: string }) => RegionNames
+    }
+  ).DisplayNames
+  if (DisplayNames) regionNames = new DisplayNames(['en'], { type: 'region' })
+} catch {
+  regionNames = null
+}
+
+const countryName = (code: string | null | undefined): string => {
+  const cc = (code || '').trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(cc)) return 'Unknown'
+  try {
+    return regionNames?.of(cc) || cc
+  } catch {
+    return cc
+  }
+}
+
 export default function UsersActivityDashboard({ initial }: { initial: ActivityPayload }) {
   const reduce = useReducedMotion()
   const [data, setData] = useState<ActivityPayload>(initial)
@@ -177,6 +217,8 @@ export default function UsersActivityDashboard({ initial }: { initial: ActivityP
   }, [data.users, query, filter, sort])
 
   const summary = data.summary
+  const countryRows = summary.countries ?? []
+  const countryMax = Math.max(1, ...countryRows.map((row) => row.users))
   const cards = [
     { label: 'Users', value: String(summary.total_users), hint: `${summary.new_users_7d} new this week`, icon: Users, accent: 'text-primary' },
     { label: 'Watching now', value: String(summary.watching_now), hint: summary.watching_now > 0 ? 'live heartbeat' : 'quiet right now', icon: Activity, accent: summary.watching_now > 0 ? 'text-emerald-400' : 'text-muted-foreground', live: summary.watching_now > 0 },
@@ -247,6 +289,44 @@ export default function UsersActivityDashboard({ initial }: { initial: ActivityP
           </motion.div>
         ))}
       </div>
+
+      {countryRows.length > 0 && (
+        <section className="mt-8 rounded-2xl border border-white/10 bg-card/70 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
+              Users by country
+            </h2>
+            <span className="text-[11px] text-muted-foreground">
+              registered accounts · from tracked sessions
+            </span>
+          </div>
+          <ul className="mt-4 space-y-2.5">
+            {countryRows.map((row) => (
+              <li key={row.country} className="flex items-center gap-3">
+                <span className="w-6 shrink-0 text-base leading-none" aria-hidden="true">
+                  {flagEmoji(row.country)}
+                </span>
+                <span className="w-28 shrink-0 truncate text-xs font-medium text-white sm:w-40">
+                  {countryName(row.country)}{' '}
+                  <span className="text-muted-foreground">({row.country})</span>
+                </span>
+                <span className="relative h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                  <span
+                    className="absolute inset-y-0 left-0 rounded-full bg-primary/70"
+                    style={{ width: `${Math.max(4, (row.users / countryMax) * 100)}%` }}
+                  />
+                </span>
+                <span className="w-28 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  <strong className="text-white">{row.users}</strong>{' '}
+                  {row.users === 1 ? 'user' : 'users'}
+                  <span className="hidden sm:inline"> · {row.sessions} sess</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <label className="relative min-w-52 flex-1 sm:max-w-xs">
@@ -342,6 +422,20 @@ export default function UsersActivityDashboard({ initial }: { initial: ActivityP
                         <span className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent">
                           <Flame className="h-3 w-3" aria-hidden="true" />
                           {user.current_streak}d
+                        </span>
+                      )}
+                      {(user.countries?.length ?? 0) > 0 && user.countries && (
+                        <span
+                          title={user.countries
+                            .map((entry) => `${countryName(entry.country)} · ${entry.sessions} sessions`)
+                            .join('\n')}
+                          className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
+                        >
+                          <span aria-hidden="true">{flagEmoji(user.countries[0].country)}</span>
+                          {countryName(user.countries[0].country)}
+                          {user.countries.length > 1 && (
+                            <span className="text-white/40">+{user.countries.length - 1}</span>
+                          )}
                         </span>
                       )}
                     </div>

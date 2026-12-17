@@ -40,6 +40,15 @@ export interface AnalyticsSignupRow {
   last_sign_in_at: string | null
 }
 
+export interface AnalyticsDownloads {
+  unlocks_today: number
+  unlocks_7d: number
+  unlockers_7d: number
+  download_views_7d: number
+  download_visitors_7d: number
+  conversion_7d: number
+}
+
 export interface AnalyticsOverview {
   generated_at: string
   total_accounts: number
@@ -61,6 +70,7 @@ export interface AnalyticsOverview {
     today: number
     last_7_days: number
   }
+  downloads: AnalyticsDownloads
   hourly: AnalyticsHourlyPoint[]
   top_pages: AnalyticsPageRow[]
   top_referrers: AnalyticsReferrerRow[]
@@ -79,6 +89,14 @@ export const emptyAnalyticsOverview: AnalyticsOverview = {
   visitors: { total: 0, registered: 0, anonymous: 0 },
   today: { sessions: 0, pageviews: 0, pages_per_session: 0 },
   signups: { today: 0, last_7_days: 0 },
+  downloads: {
+    unlocks_today: 0,
+    unlocks_7d: 0,
+    unlockers_7d: 0,
+    download_views_7d: 0,
+    download_visitors_7d: 0,
+    conversion_7d: 0,
+  },
   hourly: [],
   top_pages: [],
   top_referrers: [],
