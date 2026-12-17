@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { friendlyOAuthError } from '@/lib/oauthErrors'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
@@ -24,7 +25,11 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(
-    `${origin}/login?error=${encodeURIComponent('Could not complete sign-in. Please try again.')}`
+  const loginUrl = new URL('/login', origin)
+  loginUrl.searchParams.set(
+    'error',
+    friendlyOAuthError(searchParams.get('error'), searchParams.get('error_code'))
   )
+  if (next !== '/') loginUrl.searchParams.set('next', next)
+  return NextResponse.redirect(loginUrl)
 }

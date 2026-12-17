@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -105,6 +105,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   const [info, setInfo] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const googlePending = useRef(false)
   const [resending, setResending] = useState(false)
   const [nextPath, setNextPath] = useState('/')
 
@@ -184,7 +185,8 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   const handleGoogleSignIn = async () => {
-    if (googleLoading) return
+    if (googleLoading || googlePending.current) return
+    googlePending.current = true
     setError(null)
     setInfo(null)
     setGoogleLoading(true)
@@ -192,11 +194,13 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
     try {
       const result = await signInWithGoogle(nextPath)
       if (result.error) {
+        googlePending.current = false
         setError(result.error)
         setGoogleLoading(false)
       }
       // On success the browser leaves for Google; keep the spinner on.
     } catch {
+      googlePending.current = false
       setError('We could not start Google sign-in. Check your connection and try again.')
       setGoogleLoading(false)
     }

@@ -15,6 +15,7 @@ import WhatsNewDialog from '@/components/WhatsNewDialog'
 import AnnouncementDialog from '@/components/AnnouncementDialog'
 import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
+import OAuthErrorRedirect from '@/components/OAuthErrorRedirect'
 import { SidebarProvider } from '@/components/navigation/SidebarProvider'
 import AppSidebar from '@/components/navigation/AppSidebar'
 import {
@@ -158,6 +159,7 @@ export default function RootLayout({
                 </ChromeGate>
                 <ServiceWorkerRegistrar />
                 <AnalyticsTracker />
+                <OAuthErrorRedirect />
               </FeedbackProvider>
             </ToastProvider>
           </AuthProvider>
