@@ -12,6 +12,7 @@ import { ToastProvider } from '@/components/ui/toast'
 import { FeedbackProvider } from '@/components/feedback/FeedbackProvider'
 import FeedbackLauncher from '@/components/feedback/FeedbackLauncher'
 import WhatsNewDialog from '@/components/WhatsNewDialog'
+import AnnouncementDialog from '@/components/AnnouncementDialog'
 import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
 import { SidebarProvider } from '@/components/navigation/SidebarProvider'
@@ -148,6 +149,9 @@ export default function RootLayout({
                 </ChromeGate>
                 <ChromeGate>
                   <WhatsNewDialog />
+                </ChromeGate>
+                <ChromeGate>
+                  <AnnouncementDialog />
                 </ChromeGate>
                 <ChromeGate>
                   <InstallPrompt />

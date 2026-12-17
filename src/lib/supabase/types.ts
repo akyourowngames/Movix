@@ -12,6 +12,57 @@ export type Database = {
   }
   public: {
     Tables: {
+      announcements: {
+        Row: {
+          audience: string
+          body: string
+          body_hi: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          id: number
+          pinned: boolean
+          starts_at: string
+          title: string
+          title_hi: string | null
+          updated_at: string
+          user_ids: string[]
+          version: number
+        }
+        Insert: {
+          audience?: string
+          body: string
+          body_hi?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: number
+          pinned?: boolean
+          starts_at?: string
+          title: string
+          title_hi?: string | null
+          updated_at?: string
+          user_ids?: string[]
+          version?: number
+        }
+        Update: {
+          audience?: string
+          body?: string
+          body_hi?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: number
+          pinned?: boolean
+          starts_at?: string
+          title?: string
+          title_hi?: string | null
+          updated_at?: string
+          user_ids?: string[]
+          version?: number
+        }
+        Relationships: []
+      }
       likes: {
         Row: {
           created_at: string
@@ -1241,6 +1292,67 @@ export type Database = {
           p_room_id: string
         }
         Returns: boolean
+      }
+      announcement_admin_create: {
+        Args: {
+          p_title: string
+          p_body: string
+          p_title_hi?: string | null
+          p_body_hi?: string | null
+          p_audience?: string | null
+          p_user_ids?: string[] | null
+          p_starts_at?: string | null
+          p_ends_at?: string | null
+          p_pinned?: boolean | null
+        }
+        Returns: Json
+      }
+      announcement_admin_update: {
+        Args: {
+          p_id: number
+          p_title: string
+          p_body: string
+          p_title_hi?: string | null
+          p_body_hi?: string | null
+          p_audience?: string | null
+          p_user_ids?: string[] | null
+          p_starts_at?: string | null
+          p_ends_at?: string | null
+          p_pinned?: boolean | null
+          p_bump_version?: boolean | null
+        }
+        Returns: Json
+      }
+      announcement_admin_delete: {
+        Args: {
+          p_id: number
+        }
+        Returns: Json
+      }
+      announcement_admin_list: {
+        Args: {
+          p_limit?: number | null
+        }
+        Returns: Json
+      }
+      announcement_user_search: {
+        Args: {
+          p_query?: string | null
+          p_limit?: number | null
+        }
+        Returns: Json
+      }
+      announcement_users_by_ids: {
+        Args: {
+          p_ids?: string[] | null
+        }
+        Returns: Json
+      }
+      announcement_list: {
+        Args: {
+          p_limit?: number | null
+        }
+        Returns: Json
       }
       analytics_overview: {
         Args: Record<PropertyKey, never>

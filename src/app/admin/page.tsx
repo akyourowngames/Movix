@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { BarChart3, Gift, MessageSquare, Users } from 'lucide-react'
+import { BarChart3, Gift, Megaphone, MessageSquare, Users } from 'lucide-react'
 
 export const metadata: Metadata = {
   title: 'Admin',
@@ -8,6 +8,12 @@ export const metadata: Metadata = {
 }
 
 const LINKS = [
+  {
+    href: '/admin/announcements',
+    title: 'Announcements',
+    description: 'Post a notice for everyone or specific accounts in the modal fans use.',
+    icon: Megaphone,
+  },
   {
     href: '/admin/users',
     title: 'Users',
@@ -46,7 +52,7 @@ export default function AdminIndexPage() {
           </p>
         </header>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {LINKS.map(({ href, title, description, icon: Icon }) => (
             <Link
               key={href}
