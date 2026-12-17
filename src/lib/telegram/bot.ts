@@ -125,7 +125,8 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
       chat.type !== 'channel' &&
       !isProtectedGroupMessage(
         message as { is_automatic_forward?: boolean; sender_chat?: unknown },
-        ctx.from
+        ctx.from,
+        chat.id
       )
     ) {
       try {
@@ -350,7 +351,8 @@ export const createBot = (token?: string, options: CreateBotOptions = {}): Bot =
         if (
           isProtectedGroupMessage(
             message as { is_automatic_forward?: boolean; sender_chat?: unknown },
-            ctx.from
+            ctx.from,
+            chat.id
           )
         ) {
           return

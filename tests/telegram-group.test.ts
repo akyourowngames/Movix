@@ -61,11 +61,16 @@ test('group gate: allows titles, skips greetings, promos and chatter', () => {
 })
 
 test('protected messages: channel auto-posts, sender_chat, 777000 and bots', () => {
-  assert.equal(isProtectedGroupMessage({ is_automatic_forward: true }, { id: 555, is_bot: false }), true)
-  assert.equal(isProtectedGroupMessage({ sender_chat: { id: -100 } }, { id: 555, is_bot: false }), true)
-  assert.equal(isProtectedGroupMessage({}, { id: 777000, is_bot: false }), true)
-  assert.equal(isProtectedGroupMessage({}, { id: 555, is_bot: true }), true)
-  assert.equal(isProtectedGroupMessage({}, { id: 555, is_bot: false }), false)
+  assert.equal(isProtectedGroupMessage({ is_automatic_forward: true }, { id: 555, is_bot: false }, GROUP_ID), true)
+  assert.equal(isProtectedGroupMessage({ sender_chat: { id: -1005610261596 } }, { id: 555, is_bot: false }, GROUP_ID), true)
+  assert.equal(isProtectedGroupMessage({}, { id: 777000, is_bot: false }, GROUP_ID), true)
+  assert.equal(isProtectedGroupMessage({}, { id: 555, is_bot: true }, GROUP_ID), true)
+  assert.equal(isProtectedGroupMessage({}, { id: 555, is_bot: false }, GROUP_ID), false)
+  // Anonymous group admins: sender_chat is the group itself, from is GroupAnonymousBot
+  assert.equal(
+    isProtectedGroupMessage({ sender_chat: { id: GROUP_ID } }, { id: 1087968824, is_bot: true }, GROUP_ID),
+    false
+  )
 })
 
 test('group: bare movie name searches without @mention, deletes request instantly, card in 20s', async () => {
@@ -92,6 +97,25 @@ test('group: bare movie name searches without @mention, deletes request instantl
   const deletes = tgCalls('deleteMessage')
   assert.equal(deletes.length, 2)
   assert.equal(deletes.every((call) => String(call.payload.chat_id) === String(GROUP_ID)), true)
+})
+
+test('group: anonymous admin messages are treated as real requests', async () => {
+  const bot = await freshBot({ autoDeleteMs: REPLY_DELETE_TEST_MS })
+  const update = groupMessageUpdate('pathaan', { anonymousAdmin: true })
+  await bot.handleUpdate(update)
+
+  const search = siteCalls().find((call) => call.url.includes('/api/search?'))
+  assert.ok(search)
+  assert.equal(search.url, 'https://site.test/api/search?q=pathaan&limit=8')
+  const photo = tgCalls('sendPhoto')[0]
+  assert.ok(photo, 'anonymous admin should get the card')
+  assert.equal(String(photo.payload.chat_id), String(GROUP_ID))
+  assert.equal(tgCalls('deleteMessage').length, 1, 'anonymous admin request deleted instantly')
+  assert.equal(tgCalls('deleteMessage')[0].payload.message_id, update.message.message_id)
+  assert.equal(backgroundTasks.length, 1)
+
+  await flushBackground()
+  assert.equal(tgCalls('deleteMessage').length, 2)
 })
 
 test('group: greetings, small talk and spam are ignored and deleted instantly, no replies', async () => {

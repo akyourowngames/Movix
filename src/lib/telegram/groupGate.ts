@@ -5,25 +5,36 @@ export const isGroupChatType = (type: string | undefined): boolean =>
 
 interface ProtectedMessageLike {
   is_automatic_forward?: boolean
-  sender_chat?: unknown
+  sender_chat?: { id?: number } | unknown
 }
 
 /**
- * Channel-origin posts (linked-channel auto-forwards, posts sent as a chat or
- * channel identity, Telegram's 777000 service account) and messages from bots
- * must never be searched or auto-deleted — channel content is owner-managed
- * and other bots (captcha/welcome) need their messages to stay.
+ * Channel-origin posts (linked-channel auto-forwards, posts sent as a channel
+ * or linked channel identity, Telegram's 777000 service account) and messages
+ * from other bots must never be searched or auto-deleted.
+ *
+ * Exception: anonymous group admins post with `sender_chat` = the group itself
+ * and `from` = GroupAnonymousBot. Those are real owner/admin requests.
  */
 export const isProtectedGroupMessage = (
   message: ProtectedMessageLike,
-  from?: { id?: number; is_bot?: boolean } | null
-): boolean =>
-  Boolean(
+  from?: { id?: number; is_bot?: boolean } | null,
+  chatId?: number | string
+): boolean => {
+  const senderChatId = (message.sender_chat as { id?: number } | undefined)?.id
+  const isAnonymousAdmin =
+    typeof senderChatId === 'number' &&
+    chatId !== undefined &&
+    String(senderChatId) === String(chatId)
+  if (isAnonymousAdmin) return false
+
+  return Boolean(
     message.is_automatic_forward ||
       message.sender_chat ||
       from?.is_bot ||
       from?.id === 777000
   )
+}
 
 const CASUAL_PHRASES = new Set([
   'hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'heyy', 'yo', 'sup', 'wassup', 'gm', 'gn',

@@ -386,8 +386,10 @@ export const groupMessageUpdate = (
     forwardOriginType?: string
     fromId?: number
     senderChat?: boolean
+    anonymousAdmin?: boolean
   } = {}
 ) => {
+  const anonymousAdmin = Boolean(options.anonymousAdmin)
   const userId = options.fromId ?? options.userId ?? USER_ID
   return {
     update_id: updateSeq++,
@@ -395,22 +397,32 @@ export const groupMessageUpdate = (
       message_id: updateSeq,
       date: Math.floor(Date.now() / 1000),
       chat: { id: GROUP_ID, type: 'supergroup' as const, title: 'Cinehindi Request' },
-      from: {
-        id: userId,
-        is_bot: Boolean(options.fromBot),
-        first_name: options.fromBot ? 'ModBot' : userId === 777000 ? 'Telegram' : 'Member',
-      },
+      from: anonymousAdmin
+        ? { id: 1087968824, is_bot: true, first_name: 'GroupAnonymousBot' }
+        : {
+            id: userId,
+            is_bot: Boolean(options.fromBot),
+            first_name: options.fromBot ? 'ModBot' : userId === 777000 ? 'Telegram' : 'Member',
+          },
       text,
-      ...(options.senderChat
+      ...(anonymousAdmin
         ? {
             sender_chat: {
-              id: -1005610261596,
-              type: 'channel' as const,
-              title: 'Cinehindi',
-              username: 'cinehindi_official',
+              id: GROUP_ID,
+              type: 'supergroup' as const,
+              title: 'Cinehindi Request',
             },
           }
-        : {}),
+        : options.senderChat
+          ? {
+              sender_chat: {
+                id: -1005610261596,
+                type: 'channel' as const,
+                title: 'Cinehindi',
+                username: 'cinehindi_official',
+              },
+            }
+          : {}),
       ...(options.isAutomaticForward ? { is_automatic_forward: true } : {}),
       ...(options.forwardOriginType
         ? { forward_origin: { type: options.forwardOriginType, date: Math.floor(Date.now() / 1000) } }
