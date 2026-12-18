@@ -301,6 +301,7 @@ export interface TitleDetailsLite {
   overview?: string
   tagline?: string
   poster_path?: string | null
+  backdrop_path?: string | null
   release_date?: string
   first_air_date?: string
   genres?: { id: number; name: string }[]
@@ -312,7 +313,10 @@ export interface TitleDetailsLite {
   original_language?: string
   popularity?: number
   vote_average?: number
+  vote_count?: number
   status?: string
+  adult?: boolean
+  video?: boolean
 }
 
 export type TitleDetailsLiteResult =

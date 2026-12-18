@@ -25,13 +25,12 @@ import {
   isTelevisionFriendly,
   normalizeTMDBItem,
   ROTATION_VERSION,
-  rotateRanked,
   toRankedMovie,
   utcDateKey,
-  type MediaType,
   type ScorableItem,
   type Signals,
 } from '@/lib/recommend'
+import { getPopularScoredItems } from '@/lib/popularTitles'
 
 export interface HomeRow {
   key: string
@@ -62,25 +61,6 @@ const byScore = (a: ScorableItem, b: ScorableItem) =>
   (b.score ?? 0) - (a.score ?? 0) || a.id - b.id
 
 const keyOf = (item: ScorableItem) => `${item.mediaType}:${item.id}`
-
-const mixWithCaps = (sorted: ScorableItem[], count: number, maxPerType = 6) => {
-  const picked: ScorableItem[] = []
-  const counts: Record<MediaType, number> = { movie: 0, tv: 0 }
-
-  for (const item of sorted) {
-    if (counts[item.mediaType] >= maxPerType) continue
-    picked.push(item)
-    counts[item.mediaType] += 1
-    if (picked.length === count) return picked
-  }
-
-  for (const item of sorted) {
-    if (picked.length === count) break
-    if (!picked.includes(item)) picked.push(item)
-  }
-
-  return picked
-}
 
 const toMovies = (items: ScorableItem[], nowMs: number, ranked = false) =>
   items.map((item, index) => toRankedMovie(item, nowMs, ranked ? index + 1 : undefined))
@@ -114,6 +94,7 @@ export const getHomeFeed = async (now: Date = new Date()): Promise<HomeFeed> => 
       animeRes,
       actionRes,
       comedyRes,
+      popularScored,
     ] = await Promise.all([
       getTrendingMoviesDay(pageFor('trending-movies')),
       getTrendingTVDay(pageFor('trending-tv')),
@@ -211,6 +192,7 @@ export const getHomeFeed = async (now: Date = new Date()): Promise<HomeFeed> => 
         sort_by: 'popularity.desc',
         page: pageFor('comedy'),
       }),
+      getPopularScoredItems(20),
     ])
 
     const sourceResults: TMDBListResult[] = [
@@ -288,7 +270,7 @@ export const getHomeFeed = async (now: Date = new Date()): Promise<HomeFeed> => 
     const hindiBackfill = all.filter((item) => item.originalLanguage === 'hi')
     const seed = (key: string) => `${utcDateKey(now)}:${key}:${ROTATION_VERSION}`
 
-    // 1) Top 10 Today — momentum + quality + freshness, capped per type
+    // 1) Most Viewed — top picks from actual site pageviews in the last 30 days
     const top10Pool = withScores(
       all.filter((item) => item.voteCount >= 50),
       nowMs,
@@ -300,18 +282,36 @@ export const getHomeFeed = async (now: Date = new Date()): Promise<HomeFeed> => 
         0.1 * s.newness
     ).sort(byScore)
 
-    const top10Mixed = mixWithCaps(top10Pool, 40, 24)
-    const top10Items = ensureLanguageMix(
-      rotateRanked(top10Mixed, 10, seed('top10')),
-      hindiBackfill,
-      2,
-      seed('top10')
-    )
+    const viewedItems = dedupe(popularScored.filter((item) => isAcceptable(item, nowMs)))
+    const mergePicks = (
+      primary: ScorableItem[],
+      fallback: ScorableItem[],
+      limit: number,
+      exclude?: Set<string>
+    ) => {
+      const seen = new Set<string>(exclude ?? [])
+      const picked: ScorableItem[] = []
+      for (const item of [...primary, ...fallback]) {
+        const key = keyOf(item)
+        if (seen.has(key)) continue
+        seen.add(key)
+        picked.push(item)
+        if (picked.length >= limit) break
+      }
+      return picked
+    }
 
-    // Hero: strongest titles that have artwork
-    const heroItems = top10Pool
-      .filter((item) => item.backdropPath && item.overview)
-      .slice(0, 5)
+    const topViewed = viewedItems.slice(0, 10)
+    const topRowItems = topViewed.length >= 8 ? topViewed : mergePicks(topViewed, top10Pool, 10)
+    const usedTopPicks = new Set(topRowItems.map(keyOf))
+    const restViewed = viewedItems.filter((item) => !usedTopPicks.has(keyOf(item)))
+
+    // Hero: most-viewed titles first, strongest titles with artwork as fallback
+    const heroItems = mergePicks(
+      viewedItems.filter((item) => item.backdropPath && item.overview),
+      top10Pool.filter((item) => item.backdropPath && item.overview),
+      5
+    )
     const hero: HeroMovie[] = heroItems.map((item) => ({
       id: item.id,
       title: item.title,
@@ -342,7 +342,11 @@ export const getHomeFeed = async (now: Date = new Date()): Promise<HomeFeed> => 
       seed('trending')
     )
 
-    const claimed = new Set([...top10Items, ...trendingItems].map(keyOf))
+    const secondRowItems =
+      restViewed.length >= 8
+        ? restViewed.slice(0, 20)
+        : mergePicks(restViewed, [...trendingItems, ...top10Pool], 20, usedTopPicks)
+    const claimed = new Set([...topRowItems, ...secondRowItems].map(keyOf))
     const preferUnclaimed = (items: ScorableItem[]) => {
       const unclaimed = items.filter((item) => !claimed.has(keyOf(item)))
       return unclaimed.length >= 8 ? unclaimed : items
@@ -488,19 +492,18 @@ export const getHomeFeed = async (now: Date = new Date()): Promise<HomeFeed> => 
     const rows: HomeRow[] = [
       {
         key: 'top10',
-        title: 'Top 10 Today',
-        hindiTitle: 'आज टॉप 10',
-        subtitle: 'Ranked daily',
+        title: 'Most Viewed',
+        hindiTitle: 'सबसे ज़्यादा देखे गए',
+        subtitle: 'Top 10 on CineHindi · last 30 days',
         variant: 'ranked' as const,
-        movies: toMovies(top10Items, nowMs, true),
+        movies: toMovies(topRowItems, nowMs, true),
       },
       {
         key: 'trending',
-        title: 'Trending Today',
-        hindiTitle: 'आज ट्रेंडिंग',
-        subtitle: 'Refreshes daily',
-        variant: 'ranked' as const,
-        movies: toMovies(trendingItems, nowMs, true),
+        title: 'People Are Watching',
+        hindiTitle: 'लोग क्या देख रहे हैं',
+        subtitle: 'More popular picks from CineHindi users',
+        movies: toMovies(secondRowItems, nowMs),
       },
       {
         key: 'fresh',

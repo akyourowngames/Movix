@@ -113,7 +113,7 @@ export default function HeroSection({ movies }: HeroSectionProps) {
       <div className="absolute inset-x-0 bottom-0 z-10 h-28 bg-gradient-to-t from-background to-transparent" />
 
       {/* Carousel controls */}
-      <div className="absolute bottom-5 right-4 z-30 flex items-center gap-2 sm:right-6 md:right-10">
+      <div className="absolute bottom-5 right-4 z-40 flex items-center gap-2 sm:right-6 md:right-10">
         <button
           type="button"
           onClick={handlePrev}
