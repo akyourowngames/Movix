@@ -13,6 +13,7 @@ import {
   registerWatchPartyPlayer,
 } from '@/lib/watchPartyProtocol'
 import { useLanguage } from '@/components/LanguageProvider'
+import PlayerFrame from '@/components/PlayerFrame'
 
 const HLSPlayer = dynamic(() => import('@/components/HLSPlayer'), {
   ssr: false,
@@ -350,9 +351,7 @@ export default function VideoPlayer({
           subtitleSrc: payload.subtitleSrc ? String(payload.subtitleSrc) : undefined,
           provider: typeof payload.provider === 'string' ? payload.provider : undefined,
         })
-        if (mode !== 'iframe') {
-          setLoading(false)
-        }
+        setLoading(false)
       })
       .catch((err) => {
         if (cancelled || err?.name === 'AbortError') return
@@ -392,6 +391,14 @@ export default function VideoPlayer({
       ? resolved.src
       : null
     : getEmbedUrl()
+  const iframeHost = (() => {
+    if (!iframeSrc) return ''
+    try {
+      return new URL(iframeSrc).hostname
+    } catch {
+      return ''
+    }
+  })()
   const streamSrc = isResolver && resolved && resolved.mode !== 'iframe' ? resolved.src : null
   const streamMode = resolved?.mode === 'file' ? 'file' : 'hls'
   const externalUrl = isResolver ? resolved?.src || '' : getEmbedUrl()
@@ -705,7 +712,7 @@ export default function VideoPlayer({
       <div className="watch-party-video-frame relative w-full aspect-video bg-zinc-950 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
         <XpToast beat={lastBeat} />
         {/* Loading State */}
-        {loading && !error && (
+        {loading && !error && !iframeSrc && (
           <div role="status" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 z-20">
             <div className="relative mb-6">
               <div className="animate-spin rounded-full h-14 w-14 border-2 border-white/10 border-t-primary" />
@@ -810,18 +817,14 @@ export default function VideoPlayer({
             }}
           />
         ) : iframeSrc ? (
-          <iframe
+          <PlayerFrame
             key={`player-${serverIndex}-${iframeKey}-${frameIdentity}`}
             ref={iframeRef}
             src={iframeSrc}
-            title={title ? `Video player for ${title}` : `Video player from ${currentServer.name}`}
-            className={`w-full h-full transition-opacity duration-500 ${
-              loading || error ? 'opacity-0' : 'opacity-100'
-            }`}
+            host={iframeHost}
+            title={title}
             allowFullScreen={!watchPartyPlayerId}
-            allow={watchPartyPlayerId ? 'autoplay; encrypted-media; picture-in-picture' : 'autoplay; encrypted-media; picture-in-picture; fullscreen'}
-            referrerPolicy="origin"
-            onLoad={() => {
+            onReady={() => {
               postReanimePrefs()
               setLoading(false)
               setError(false)

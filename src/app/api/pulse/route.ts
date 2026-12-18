@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { rateLimit } from '@/lib/rateLimit'
+import { isAllowedHost } from '@/lib/embed-hosts'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -14,6 +15,7 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const BOT_PATTERN =
   /bot|crawler|spider|slurp|bingpreview|headless|phantom|selenium|puppeteer|lighthouse|pagespeed|gtmetrix|curl|wget|python-requests|axios|node-fetch|go-http-client|okhttp/i
+const BLOCKED_KINDS = new Set(['window.open', 'anchor', 'middle-click', 'assign', 'form', 'nav'])
 
 const cookieId = (request: NextRequest, name: string) => {
   const value = request.cookies.get(name)?.value || ''
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 204 })
   }
 
-  let payload: { event?: string; path?: string; referrer?: string } = {}
+  let payload: { event?: string; path?: string; referrer?: string; host?: string; kind?: string } = {}
   try {
     payload = await request.json()
   } catch {
@@ -68,8 +70,15 @@ export async function POST(request: NextRequest) {
       ? 'page_view'
       : payload.event === 'download_unlock'
         ? 'download_unlock'
-        : 'heartbeat'
-  const path = safePath(payload.path)
+        : payload.event === 'embed_popup_blocked'
+          ? 'embed_popup_blocked'
+          : 'heartbeat'
+  const host = typeof payload.host === 'string' ? payload.host.toLowerCase() : ''
+  const kind = typeof payload.kind === 'string' ? payload.kind : ''
+  if (event === 'embed_popup_blocked' && (!isAllowedHost(host) || !BLOCKED_KINDS.has(kind))) {
+    return new NextResponse(null, { status: 204 })
+  }
+  const path = safePath(payload.path || (event === 'embed_popup_blocked' ? '/' : ''))
   if (!path) return new NextResponse(null, { status: 204 })
 
   let referrer = String(payload.referrer || '').slice(0, 512)
@@ -83,7 +92,7 @@ export async function POST(request: NextRequest) {
   const supabase = createServerSupabaseClient()
   if (supabase) {
     try {
-      await supabase.rpc('track_analytics_event', {
+      const rpcArgs: Record<string, unknown> = {
         p_event: event,
         p_path: path,
         p_referrer: referrer,
@@ -92,7 +101,16 @@ export async function POST(request: NextRequest) {
         p_user_agent: userAgent,
         p_country: country,
         p_device: device,
-      })
+      }
+      if (event === 'embed_popup_blocked') {
+        rpcArgs.p_host = host
+        rpcArgs.p_kind = kind
+      }
+      const rpc = supabase.rpc as unknown as (
+        fn: 'track_analytics_event',
+        args: Record<string, unknown>
+      ) => PromiseLike<{ error: unknown }>
+      await rpc.call(supabase, 'track_analytics_event', rpcArgs)
     } catch {
       // Analytics is best-effort and must never block navigation.
     }
