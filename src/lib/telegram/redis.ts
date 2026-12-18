@@ -15,12 +15,14 @@ const KEYS = {
   missingCounts: (day: string) => `tg:missing:day:${day}`,
   channelRecent: 'tg:channel:recent',
   channelLock: (day: string) => `tg:channel:lock:${day}`,
+  releaseDay: (day: string) => `tg:channel:releases:${day}`,
+  releaseClaim: (slug: string) => `tg:channel:release:claim:${slug}`,
   stats: (metric: string, day: string) => `tg:stats:${metric}:${day}`,
   statsTotal: (metric: string) => `tg:stats:${metric}:total`,
   rateLimit: 'tg:search:ratelimit',
 } as const
 
-export type StatMetric = 'searches' | 'cards' | 'watch' | 'download'
+export type StatMetric = 'searches' | 'cards' | 'watch' | 'download' | 'releases'
 
 export interface TelegramStats {
   day: string
@@ -379,6 +381,49 @@ export const releaseChannelDayLock = async (now: Date = new Date()): Promise<voi
     await redis.del(KEYS.channelLock(istDayKey(now)))
   } catch {
     // Best-effort cleanup; a failed release just skips today's retry.
+  }
+}
+
+export const releaseDayCount = async (day: string): Promise<number> => {
+  const redis = getRedis()
+  if (!redis) return 0
+  try {
+    const value = await redis.get<number | string>(KEYS.releaseDay(day))
+    return Number(value) || 0
+  } catch {
+    return 0
+  }
+}
+
+export const bumpReleaseDayCount = async (day: string): Promise<void> => {
+  const redis = getRedis()
+  if (!redis) return
+  try {
+    await redis.incr(KEYS.releaseDay(day))
+    await redis.expire(KEYS.releaseDay(day), 26 * 60 * 60)
+  } catch (error) {
+    console.error('[telegram] release day counter failed', error)
+  }
+}
+
+export const claimReleaseCandidate = async (slug: string): Promise<boolean> => {
+  const redis = getRedis()
+  if (!redis) return true
+  try {
+    const result = await redis.set(KEYS.releaseClaim(slug), '1', { nx: true, ex: 20 * 60 * 60 })
+    return result === 'OK'
+  } catch {
+    return true
+  }
+}
+
+export const releaseReleaseClaim = async (slug: string): Promise<void> => {
+  const redis = getRedis()
+  if (!redis) return
+  try {
+    await redis.del(KEYS.releaseClaim(slug))
+  } catch {
+    // Best-effort cleanup.
   }
 }
 

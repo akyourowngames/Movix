@@ -73,6 +73,85 @@ export const captionFor = (card: TelegramTitle): string => {
   ].join('\n')
 }
 
+const specRank = (quality: string): number => {
+  const normalized = quality.toLowerCase()
+  if (/2160|4k/.test(normalized)) return 5
+  if (/1080/.test(normalized)) return 4
+  if (/720/.test(normalized)) return 3
+  if (/480/.test(normalized)) return 2
+  return 1
+}
+
+const specSize = (sizeText: string, sizeBytes?: number): string => {
+  const clean = sizeText.replace(/\s+/g, ' ').trim()
+  if (clean && !/^size unknown$/i.test(clean)) return clean
+  if (typeof sizeBytes === 'number' && Number.isFinite(sizeBytes) && sizeBytes > 0) {
+    if (sizeBytes >= 1_000_000_000) return `${(sizeBytes / 1_000_000_000).toFixed(1)}GB`
+    if (sizeBytes >= 1_000_000) return `${Math.round(sizeBytes / 1_000_000)}MB`
+  }
+  return ''
+}
+
+export const releaseSpecsFromDownloads = (payload: DownloadPayload): string[] => {
+  const seen = new Set<string>()
+  const specs: { label: string; rank: number; bytes: number }[] = []
+
+  for (const provider of payload.providers) {
+    for (const mirror of provider.mirrors) {
+      const quality = (mirror.quality || '').replace(/\s+/g, ' ').trim()
+      if (!quality || !mirror.url) continue
+      const size = specSize(mirror.sizeText || '', mirror.sizeBytes)
+      const label = size ? `${quality} · ${size}` : quality
+      if (seen.has(label)) continue
+      seen.add(label)
+      specs.push({
+        label,
+        rank: specRank(quality),
+        bytes: Number(mirror.sizeBytes) || 0,
+      })
+    }
+  }
+
+  return specs
+    .sort((a, b) => b.rank - a.rank || b.bytes - a.bytes)
+    .slice(0, 3)
+    .map((spec) => spec.label)
+}
+
+export const releaseCaptionFor = (card: TelegramTitle, specs: string[]): string => {
+  const year = card.year || (card.release_date || '').slice(0, 4) || '—'
+  const languages = card.languages?.length ? card.languages.join(', ') : 'Audio'
+  const meta = [languages, card.runtime || '', (card.genres || []).slice(0, 3).join(', ')]
+    .filter(Boolean)
+    .join(' · ')
+  const tagline = truncate((card.tagline || '').replace(/\s+/g, ' ').trim(), 140)
+  const overview = (card.overview || '').replace(/\s+/g, ' ').trim()
+  const firstSentence = overview
+    ? truncate(overview.match(/^.*?[.!?](?=\s|$)/)?.[0] || overview, 140)
+    : ''
+  const hook = [tagline, firstSentence].filter(Boolean).join('\n')
+  const specsLine = specs.length > 0 ? `Available: ${specs.join(' · ')}` : ''
+
+  return [
+    `<b>${escapeHtml(card.title)}</b> (${escapeHtml(String(year))}) · Out today`,
+    escapeHtml(meta),
+    hook ? escapeHtml(hook) : '',
+    specsLine ? escapeHtml(specsLine) : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+export const releaseKeyboard = (site: string, card: TelegramTitle) => ({
+  inline_keyboard: [
+    [
+      { text: '▶ Watch on CineHindi', url: watchUrl(site, card.slug) },
+      { text: '⬇ Download', url: downloadUrl(site, card.slug) },
+    ],
+    [{ text: CARD_BUTTONS.share, url: shareUrl(site, card.slug) }],
+  ],
+})
+
 export interface InlineKeyboardButton {
   text: string
   url?: string

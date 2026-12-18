@@ -1,14 +1,27 @@
 import { InputFile, type Api } from 'grammy'
 import { preparePoster, PosterUnavailableError } from './poster.ts'
-import { captionFor, cardKeyboard } from './format.ts'
-import { bumpStat } from './redis.ts'
-import type { TelegramTitle } from './types.ts'
+import {
+  captionFor,
+  cardKeyboard,
+  releaseCaptionFor,
+  releaseKeyboard,
+  releaseSpecsFromDownloads,
+  type BotKeyboard,
+} from './format.ts'
+import { bumpStat, type StatMetric } from './redis.ts'
+import type { DownloadPayload, TelegramTitle } from './types.ts'
 
 export type DeliveryMode = 'photo' | 'text'
 
 export interface DeliveryResult {
   mode: DeliveryMode
   messageId: number | null
+}
+
+export interface DeliverCardOptions {
+  caption?: string
+  reply_markup?: BotKeyboard
+  stat?: StatMetric
 }
 
 const messageIdOf = (message: unknown): number | null => {
@@ -25,10 +38,12 @@ export const deliverCard = async (
   api: Api,
   chatId: number | string,
   site: string,
-  card: TelegramTitle
+  card: TelegramTitle,
+  options: DeliverCardOptions = {}
 ): Promise<DeliveryResult> => {
-  const caption = captionFor(card)
-  const reply_markup = cardKeyboard(site, card)
+  const caption = options.caption ?? captionFor(card)
+  const reply_markup = options.reply_markup ?? cardKeyboard(site, card)
+  const stat = options.stat ?? 'cards'
 
   let mode: DeliveryMode = 'photo'
   let delivered: unknown = null
@@ -59,6 +74,21 @@ export const deliverCard = async (
     })
   }
 
-  await bumpStat('cards')
+  await bumpStat(stat)
   return { mode, messageId: messageIdOf(delivered) }
+}
+
+export const deliverReleaseCard = async (
+  api: Api,
+  chatId: number | string,
+  site: string,
+  card: TelegramTitle,
+  payload: DownloadPayload
+): Promise<DeliveryResult> => {
+  const specs = releaseSpecsFromDownloads(payload)
+  return deliverCard(api, chatId, site, card, {
+    caption: releaseCaptionFor(card, specs),
+    reply_markup: releaseKeyboard(site, card),
+    stat: 'releases',
+  })
 }

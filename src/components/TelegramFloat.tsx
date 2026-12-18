@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Send, X } from 'lucide-react'
 import { useLanguage } from '@/components/LanguageProvider'
+import { TELEGRAM_CHANNEL_URL } from '@/lib/telegram/links'
 
-const CHANNEL_URL = 'https://t.me/cinehindi_official'
+const CHANNEL_URL = TELEGRAM_CHANNEL_URL
 const STORAGE_KEY = 'movix:telegram-float-dismissed'
 const REASK_AFTER_MS = 30 * 24 * 60 * 60 * 1000
 const HIDDEN_PREFIXES = [
@@ -18,6 +19,7 @@ const HIDDEN_PREFIXES = [
   '/watch-party',
   '/account',
   '/profile',
+  '/downloads',
 ]
 
 export default function TelegramFloat() {

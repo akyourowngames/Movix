@@ -49,6 +49,11 @@ export interface AnalyticsDownloads {
   conversion_7d: number
 }
 
+export interface AnalyticsTelegram {
+  join_clicks_today: number
+  join_clicks_7d: number
+}
+
 export interface AnalyticsOverview {
   generated_at: string
   total_accounts: number
@@ -71,6 +76,7 @@ export interface AnalyticsOverview {
     last_7_days: number
   }
   downloads: AnalyticsDownloads
+  telegram: AnalyticsTelegram
   hourly: AnalyticsHourlyPoint[]
   top_pages: AnalyticsPageRow[]
   top_referrers: AnalyticsReferrerRow[]
@@ -96,6 +102,10 @@ export const emptyAnalyticsOverview: AnalyticsOverview = {
     download_views_7d: 0,
     download_visitors_7d: 0,
     conversion_7d: 0,
+  },
+  telegram: {
+    join_clicks_today: 0,
+    join_clicks_7d: 0,
   },
   hourly: [],
   top_pages: [],

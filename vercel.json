@@ -11,6 +11,11 @@
       "schedule": "0 * * * *",
       "path": "/api/telegram/health",
       "requestMethod": "GET"
+    },
+    "telegram-releases": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/telegram/releases",
+      "requestMethod": "GET"
     }
   }
 }

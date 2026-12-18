@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, LockKeyhole } from 'lucide-react'
 import type { ProviderPanel } from '@/lib/directSources'
 import DownloadProviders from './DownloadProviders'
+import TelegramJoinCard from './TelegramJoinCard'
 
 const DIRECT_LINK_URL = 'https://uplcm.com/4/12514152'
 const UNLOCK_KEY = 'movix:downloads:unlocked'
@@ -38,7 +39,14 @@ export default function DownloadUnlockGate({ panels }: { panels: ProviderPanel[]
     setUnlocked(true)
   }, [])
 
-  if (unlocked) return <DownloadProviders panels={panels} />
+  if (unlocked) {
+    return (
+      <>
+        <DownloadProviders panels={panels} />
+        <TelegramJoinCard />
+      </>
+    )
+  }
 
   if (!checked) {
     return (

@@ -15,6 +15,12 @@ const nextConfig = {
   // Allows isolated verification builds while a dev server owns .next
   distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
+  async redirects() {
+    return [
+      { source: '/events', destination: '/movie/1003596', permanent: false },
+      { source: '/events/doomsday', destination: '/movie/1003596', permanent: false },
+    ]
+  },
   async headers() {
     return [
       {

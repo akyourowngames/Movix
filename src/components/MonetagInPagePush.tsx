@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 const ZONE_ID = '12514153'
 const SCRIPT_SRC = 'https://nap5k.com/tag.min.js'
 const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i
-const ALLOWED_PATHS = ['/browse', '/search', '/sports', '/events', '/leaderboard']
+const ALLOWED_PATHS = ['/browse', '/search', '/sports', '/leaderboard']
 const ALLOWED_SECTIONS = ['/genre', '/collection', '/movie', '/tv', '/downloads']
 
 type IdleWindow = Window & {

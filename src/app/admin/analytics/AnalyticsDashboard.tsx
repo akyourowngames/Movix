@@ -12,6 +12,7 @@ import {
   MonitorSmartphone,
   MousePointerClick,
   RefreshCw,
+  Send,
   UserCheck,
   UserRound,
   Users,
@@ -105,6 +106,7 @@ export default function AnalyticsDashboard({
 
   const hourly = data.hourly || []
   const downloads = data.downloads ?? emptyAnalyticsOverview.downloads
+  const telegram = data.telegram ?? emptyAnalyticsOverview.telegram
   const maxHourlyUsers = Math.max(1, ...hourly.map((point) => point.users))
   const last24Users = hourly.reduce((sum, point) => sum + point.users, 0)
   const last24Views = hourly.reduce((sum, point) => sum + point.views, 0)
@@ -223,6 +225,12 @@ export default function AnalyticsDashboard({
           detail={`${formatNumber(downloads.unlockers_7d)} unlocked of ${formatNumber(
             downloads.download_visitors_7d
           )} download-page visitors`}
+        />
+        <StatCard
+          icon={<Send className="h-5 w-5" />}
+          label="Telegram join clicks · 7d"
+          value={formatNumber(telegram.join_clicks_7d)}
+          detail={`${formatNumber(telegram.join_clicks_today)} today`}
         />
       </section>
 

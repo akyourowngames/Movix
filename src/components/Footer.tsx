@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Film, Github } from 'lucide-react'
 import FeedbackTrigger from '@/components/feedback/FeedbackTrigger'
 import { useLanguage } from '@/components/LanguageProvider'
+import { TELEGRAM_CHANNEL_URL } from '@/lib/telegram/links'
 
 const CATEGORIES = [
   { href: '/browse?category=bollywood', en: 'Bollywood', hi: 'बॉलीवुड' },
@@ -53,7 +54,7 @@ export default function Footer() {
               <li><Link href="/roadmap" className="text-muted-foreground hover:text-primary transition-colors">{l('Roadmap', 'रोडमैप')}</Link></li>
               <li>
                 <a
-                  href="https://t.me/cinehindi_official"
+                  href={TELEGRAM_CHANNEL_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-muted-foreground hover:text-primary transition-colors"
