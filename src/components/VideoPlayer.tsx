@@ -43,13 +43,14 @@ const cinezo = (path: string) => `https://player.cinezo.live/embed/${path}?${CIN
 
 const SERVERS: StreamServer[] = [
   {
-    id: 'vidsrc',
-    name: 'VidSrc',
-    movie: (_id: string, imdbId?: string) => `https://vidsrc.sh/embed/movie/${encodeURIComponent(imdbId || '')}`,
-    tv: (_id: string, s: number, e: number, imdbId?: string) =>
-      `https://vidsrc.sh/embed/tv/${encodeURIComponent(imdbId || '')}/${s}/${e}`,
-    note: 'Hindi + English • Movies & web series',
-    requiresImdb: true,
+    id: 'vidcore',
+    name: 'VidCore',
+    kind: 'resolver',
+    movie: (id: string, imdbId?: string) =>
+      `/api/vidcore-vidsrc?type=movie&tmdbId=${encodeURIComponent(id)}&imdb=${encodeURIComponent(imdbId || '')}`,
+    tv: (id: string, s: number, e: number, imdbId?: string) =>
+      `/api/vidcore-vidsrc?type=tv&tmdbId=${encodeURIComponent(id)}&season=${s}&episode=${e}&imdb=${encodeURIComponent(imdbId || '')}`,
+    note: 'VidCore → VidSrc auto-failover',
     languages: ['hi', 'en'],
   },
   {
@@ -213,10 +214,10 @@ export default function VideoPlayer({
     subtitleSrc?: string
     provider?: string
   } | null>(null)
-  const [hindiSources, setHindiSources] = useState<
+  const [sourceOptions, setSourceOptions] = useState<
     Array<{ id: string; label: string; url: string }>
   >([])
-  const [hindiSource, setHindiSource] = useState<'auto' | 'hdplay4u' | 'hdstream4u'>('auto')
+  const [sourcePreference, setSourcePreference] = useState<string>('auto')
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null)
   const [prefs, setPrefs] = useState<PlayerPrefs>(DEFAULT_PLAYER_PREFS)
   const [upNext, setUpNext] = useState(false)
@@ -231,6 +232,21 @@ export default function VideoPlayer({
   const isResolver = currentServer.kind === 'resolver'
   const isReanime = currentServer.id === 'reanime'
   const isHindiExclusive = currentServer.id === 'hindi-exclusive'
+  const isVidcorePair = currentServer.id === 'vidcore'
+  const usesFallbackSources = isHindiExclusive || isVidcorePair
+  const sourceChoices = sourceOptions.length > 0
+    ? sourceOptions.map((source) => ({ id: source.id, label: source.label }))
+    : isVidcorePair
+      ? [
+          { id: 'vidcore', label: 'VidCore' },
+          { id: 'vidsrc', label: 'VidSrc' },
+        ]
+      : isHindiExclusive
+        ? [
+            { id: 'hdplay4u', label: 'HDPlay4u' },
+            { id: 'hdstream4u', label: 'HDStream4U' },
+          ]
+        : []
 
   useEffect(() => {
     try {
@@ -301,14 +317,14 @@ export default function VideoPlayer({
         : currentServer.movie(tmdbId, imdbId)
     const resolverUrl = isReanime
       ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}lang=${prefs.lang}`
-      : isHindiExclusive
-        ? `${baseUrl}&source=${hindiSource}`
+      : usesFallbackSources
+        ? `${baseUrl}&source=${sourcePreference}`
         : baseUrl
 
     setResolved(null)
     setLoading(true)
     setError(false)
-    if (isHindiExclusive) setHindiSources([])
+    if (usesFallbackSources) setSourceOptions([])
 
     fetch(resolverUrl, { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
@@ -325,8 +341,8 @@ export default function VideoPlayer({
           payload = null
         }
         if (cancelled) return
-        if (isHindiExclusive && Array.isArray(payload?.sources)) {
-          setHindiSources(
+        if (usesFallbackSources && Array.isArray(payload?.sources)) {
+          setSourceOptions(
             (payload.sources as Array<{ id?: unknown; label?: unknown; url?: unknown }>)
               .filter(
                 (source) =>
@@ -363,7 +379,7 @@ export default function VideoPlayer({
       cancelled = true
       controller.abort()
     }
-  }, [isResolver, currentServer, serverIndex, tmdbId, imdbId, type, season, episode, seasonName, iframeKey, prefs.lang, isReanime, isHindiExclusive, hindiSource])
+  }, [isResolver, currentServer, serverIndex, tmdbId, imdbId, type, season, episode, seasonName, iframeKey, prefs.lang, isReanime, usesFallbackSources, sourcePreference])
 
   useEffect(() => {
     recordPlayback({
@@ -498,8 +514,8 @@ export default function VideoPlayer({
     setResolved(null)
     setLoading(true)
     setError(false)
-    setHindiSource('auto')
-    setHindiSources([])
+    setSourcePreference('auto')
+    setSourceOptions([])
     setIframeKey(prev => prev + 1)
   }
 
@@ -623,23 +639,26 @@ export default function VideoPlayer({
           <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Playback
           </span>
-          {isHindiExclusive && (hindiSources.length > 0 || error) && (
+          {usesFallbackSources && (sourceOptions.length > 0 || error) && (
             <label className="inline-flex items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Source
               </span>
               <select
-                value={hindiSource}
-                aria-label="Hindi Exclusive source"
+                value={sourcePreference}
+                aria-label={`${currentServer.name} source`}
                 onChange={(event) => {
-                  setHindiSource(event.target.value as typeof hindiSource)
+                  setSourcePreference(event.target.value)
                   handleRetry()
                 }}
                 className="min-h-9 rounded-full border border-white/15 bg-zinc-900 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <option value="auto">Auto (failover)</option>
-                <option value="hdplay4u">HDPlay4u</option>
-                <option value="hdstream4u">HDStream4U</option>
+                {sourceChoices.map((source) => (
+                  <option key={source.id} value={source.id}>
+                    {source.label}
+                  </option>
+                ))}
               </select>
             </label>
           )}
@@ -737,28 +756,23 @@ export default function VideoPlayer({
             <p className="mb-6 max-w-sm text-sm text-muted-foreground">
               Try another server — content may not be indexed here.
             </p>
-            {isHindiExclusive && (
+            {usesFallbackSources && sourceChoices.length > 0 && (
               <div className="mb-6 w-full max-w-sm">
                 <p className="mb-2 text-xs text-muted-foreground">
-                  Auto mode already tried both hosts — pick one to force a retry:
+                  Auto mode tried the primary host first — pick one to force a retry:
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
-                  {(
-                    [
-                      { id: 'hdplay4u', label: 'HDPlay4u' },
-                      { id: 'hdstream4u', label: 'HDStream4U' },
-                    ] as const
-                  ).map((source) => (
+                  {sourceChoices.map((source) => (
                     <button
                       key={source.id}
                       type="button"
-                      aria-pressed={hindiSource === source.id}
+                      aria-pressed={sourcePreference === source.id}
                       onClick={() => {
-                        setHindiSource(source.id)
+                        setSourcePreference(source.id)
                         handleRetry()
                       }}
                       className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                        hindiSource === source.id
+                        sourcePreference === source.id
                           ? 'border-primary bg-primary text-black'
                           : 'border-white/20 text-white hover:bg-white/10'
                       }`}

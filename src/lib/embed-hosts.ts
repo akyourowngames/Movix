@@ -20,6 +20,16 @@ export const EMBED_HOSTS: Record<string, EmbedHostConfig> = {
     frameSandbox: 'none',
     activationGuard: true,
   },
+  'vidcore.org': {
+    embedUrlPattern: 'https://vidcore.org/embed/{type}/{id}',
+    rewriteAssets: false,
+    spoofReferer: false,
+    blockTopNav: false,
+    sandboxFallback: true,
+    proxy: false,
+    frameSandbox: 'direct',
+    activationGuard: false,
+  },
   'rozgarlelo.modiplay.xyz': {
     embedUrlPattern: 'https://rozgarlelo.modiplay.xyz/embed/tmdb/{type}?id={id}',
     rewriteAssets: false,
