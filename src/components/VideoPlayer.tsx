@@ -415,6 +415,10 @@ export default function VideoPlayer({
       return ''
     }
   })()
+  const vidcoreFallbackSrc =
+    isVidcorePair && resolved?.provider === 'vidcore'
+      ? sourceOptions.find((source) => source.id === 'vidsrc')?.url
+      : undefined
   const streamSrc = isResolver && resolved && resolved.mode !== 'iframe' ? resolved.src : null
   const streamMode = resolved?.mode === 'file' ? 'file' : 'hls'
   const externalUrl = isResolver ? resolved?.src || '' : getEmbedUrl()
@@ -838,6 +842,10 @@ export default function VideoPlayer({
             host={iframeHost}
             title={title}
             allowFullScreen={!watchPartyPlayerId}
+            fallbackSrc={vidcoreFallbackSrc}
+            fallbackHost="vidsrc.sh"
+            fallbackLabel="VidSrc"
+            autoFallbackMs={12_000}
             onReady={() => {
               postReanimePrefs()
               setLoading(false)

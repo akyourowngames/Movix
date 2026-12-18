@@ -19,21 +19,27 @@ interface PlayerFrameProps {
   title?: string
   allowFullScreen?: boolean
   className?: string
+  fallbackSrc?: string
+  fallbackHost?: string
+  fallbackLabel?: string
+  autoFallbackMs?: number
   onReady?: () => void
   onError?: () => void
 }
 
 const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function PlayerFrame(
-  { src, host, poster, title, allowFullScreen = true, className = '', onReady, onError },
+  { src, host, poster, title, allowFullScreen = true, className = '', fallbackSrc, fallbackHost, fallbackLabel, autoFallbackMs, onReady, onError },
   ref
 ) {
   const [armed, setArmed] = useState(false)
   const [phase, setPhase] = useState<Phase>('idle')
   const [loaded, setLoaded] = useState(false)
+  const [usingFallback, setUsingFallback] = useState(false)
   const [blockedCount, setBlockedCount] = useState(0)
   const [blockedUrls, setBlockedUrls] = useState<string[]>([])
   const [toast, setToast] = useState('')
-  const hostConfig = getHostConfig(host)
+  const activeHost = usingFallback && fallbackHost ? fallbackHost : host
+  const hostConfig = getHostConfig(activeHost)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const insidePlayerRef = useRef(false)
@@ -81,13 +87,14 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     setArmed(false)
     setPhase('idle')
     setLoaded(false)
+    setUsingFallback(false)
     setBlockedCount(0)
     setBlockedUrls([])
     sentRef.current = false
     probeRef.current?.abort()
     probeRef.current = null
     return () => probeRef.current?.abort()
-  }, [src, host])
+  }, [src, host, fallbackSrc])
 
   useEffect(() => {
     return () => {
@@ -150,6 +157,32 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [phase, sendTelemetry])
+
+  useEffect(() => {
+    if (!armed || usingFallback || !fallbackSrc || !autoFallbackMs || phase !== 'direct-sandbox') return
+    const frame = frameRef.current
+    if (!frame) return
+    let interacted = false
+    const markInteracted = () => {
+      interacted = true
+    }
+    frame.addEventListener('focus', markInteracted)
+    window.addEventListener('blur', markInteracted)
+    const timer = window.setTimeout(() => {
+      if (interacted) return
+      setUsingFallback(true)
+      setPhase('direct-unsandboxed')
+      setLoaded(false)
+      setToast(`Switched to ${fallbackLabel || 'fallback'}`)
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+      toastTimer.current = setTimeout(() => setToast(''), 2400)
+    }, autoFallbackMs)
+    return () => {
+      window.clearTimeout(timer)
+      frame.removeEventListener('focus', markInteracted)
+      window.removeEventListener('blur', markInteracted)
+    }
+  }, [armed, autoFallbackMs, fallbackLabel, fallbackSrc, phase, usingFallback])
 
   useEffect(() => {
     if (!hostConfig.activationGuard || !armed || phase !== 'direct-unsandboxed') return
@@ -228,7 +261,8 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     }
   }
 
-  const frameSrc = phase === 'proxy' ? buildEmbedProxyUrl(src) : src
+  const activeSrc = usingFallback && fallbackSrc ? fallbackSrc : src
+  const frameSrc = phase === 'proxy' ? buildEmbedProxyUrl(src) : activeSrc
   const showFrame = phase === 'proxy' || phase === 'direct-sandbox' || phase === 'direct-unsandboxed'
   const frameSandbox = phase === 'direct-sandbox' ? DIRECT_SANDBOX : undefined
 
@@ -277,6 +311,12 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
             onReady?.()
           }}
           onError={() => {
+            if (phase === 'direct-sandbox' && fallbackSrc && !usingFallback) {
+              setUsingFallback(true)
+              setPhase('direct-unsandboxed')
+              setLoaded(false)
+              return
+            }
             if (phase === 'proxy' || phase === 'direct-sandbox') {
               setLoaded(false)
               setPhase('direct-unsandboxed')
