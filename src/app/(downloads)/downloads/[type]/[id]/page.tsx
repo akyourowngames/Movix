@@ -12,7 +12,6 @@ import { isSupabaseConfigured } from '@/lib/supabase/server'
 import DownloadLinkButton from './DownloadLinkButton'
 import DownloadUnlockGate from './DownloadUnlockGate'
 import ReportLinkButton from './ReportLinkButton'
-import MonetagInPagePush from '@/components/MonetagInPagePush'
 
 // Fully cacheable: nothing on this page is user-specific. ISR keeps visits
 // instant and lets the four provider fetches stay behind the data cache.
@@ -365,7 +364,6 @@ export default async function DownloadsPage({ params }: { params: RouteParams })
           </div>
         </aside>
       </div>
-      <MonetagInPagePush />
     </main>
   )
 }

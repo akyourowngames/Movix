@@ -17,6 +17,7 @@ import InstallPrompt from '@/components/pwa/InstallPrompt'
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar'
 import OAuthErrorRedirect from '@/components/OAuthErrorRedirect'
 import PushOptIn from '@/components/PushOptIn'
+import MonetagInPagePush from '@/components/MonetagInPagePush'
 import TelegramFloat from '@/components/TelegramFloat'
 import { SidebarProvider } from '@/components/navigation/SidebarProvider'
 import AppSidebar from '@/components/navigation/AppSidebar'
@@ -163,6 +164,7 @@ export default function RootLayout({
                 <AnalyticsTracker />
                 <OAuthErrorRedirect />
                 <PushOptIn />
+                <MonetagInPagePush />
                 <TelegramFloat />
               </FeedbackProvider>
             </ToastProvider>

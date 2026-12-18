@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation'
 import { getMovieDetails } from '@/lib/tmdb'
-import MonetagInPagePush from '@/components/MonetagInPagePush'
 
 export default async function MovieLayout({
   children,
@@ -15,10 +14,5 @@ export default async function MovieLayout({
     notFound()
   }
 
-  return (
-    <>
-      {children}
-      <MonetagInPagePush />
-    </>
-  )
+  return children
 }
