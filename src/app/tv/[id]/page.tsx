@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { getTVDetails } from '@/lib/tmdb'
 import { getAnimeSeasons } from '@/lib/animeSeasons'
@@ -6,8 +7,10 @@ import { Star, Calendar, Users, Tv, Play, Download } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import SeasonSelector from './SeasonSelector'
+import RelatedRails from '@/components/RelatedRails'
 import TrailerButton from '@/components/TrailerButton'
 import TrackView from '@/components/TrackView'
+import { genreByTmdbId, genrePath } from '@/lib/genres'
 import { SITE_NAME, SITE_URL, absoluteUrl, serializeJsonLd } from '@/lib/site'
 import {
   pickTrailers,
@@ -76,7 +79,7 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
     const show = await getTVDetails(params.id)
 
     const cast = show.credits?.cast?.slice(0, 6) || []
-    const similar = show.similar?.results?.slice(0, 6) || []
+    const similar = show.similar?.results?.slice(0, 12) || []
     const trailers = pickTrailers(show.videos)
     const primaryTrailer = pickPrimaryTrailer(trailers, 'en')
 
@@ -259,14 +262,25 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
             </div>
 
             <div className="flex gap-2 flex-wrap">
-              {show.genres?.map((genre: Genre) => (
-                <span
-                  key={genre.id}
-                  className="px-3 py-1 bg-white/10 rounded-full text-sm backdrop-blur-sm"
-                >
-                  {genre.name}
-                </span>
-              ))}
+              {show.genres?.map((genre: Genre) => {
+                const linkedGenre = genreByTmdbId(genre.id)
+                return linkedGenre ? (
+                  <Link
+                    key={genre.id}
+                    href={genrePath(linkedGenre)}
+                    className="px-3 py-1 bg-white/10 rounded-full text-sm backdrop-blur-sm transition-colors hover:bg-white/20"
+                  >
+                    {genre.name}
+                  </Link>
+                ) : (
+                  <span
+                    key={genre.id}
+                    className="px-3 py-1 bg-white/10 rounded-full text-sm backdrop-blur-sm"
+                  >
+                    {genre.name}
+                  </span>
+                )
+              })}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -304,8 +318,13 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
                 <div className="w-full min-w-0 max-w-full overflow-hidden">
                   <div className="flex w-full min-w-0 max-w-full gap-4 overflow-x-auto overscroll-x-contain pb-2 px-4 md:px-0">
                   {cast.map((person: CastMember) => (
-                    <div key={person.id} className="w-20 min-w-20 flex-none text-center">
-                      <div className="w-20 h-20 rounded-full overflow-hidden mb-2 bg-white/5 relative">
+                    <Link
+                      key={person.id}
+                      href={`/person/${person.id}`}
+                      aria-label={`View ${person.name} filmography`}
+                      className="group w-20 min-w-20 flex-none rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                      <div className="w-20 h-20 rounded-full overflow-hidden mb-2 bg-white/5 relative ring-0 transition-shadow group-hover:ring-2 group-hover:ring-primary/60">
                         {person.profile_path ? (
                           <Image
                             src={getImageUrl(person.profile_path, 'w500')}
@@ -320,9 +339,9 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
                           </div>
                         )}
                       </div>
-                      <p className="text-xs font-medium w-20 truncate">{person.name}</p>
+                      <p className="text-xs font-medium w-20 truncate transition-colors group-hover:text-primary">{person.name}</p>
                       <p className="w-20 truncate text-xs text-muted-foreground">{person.character}</p>
-                    </div>
+                    </Link>
                   ))}
                   </div>
                 </div>
@@ -348,6 +367,15 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
             initialServerId={typeof searchParams?.server === 'string' ? searchParams.server : undefined}
           />
         </div>
+
+        <Suspense fallback={null}>
+          <RelatedRails
+            mediaType="tv"
+            id={show.id}
+            cast={cast.map((person: CastMember) => ({ id: person.id, name: person.name }))}
+            genres={genres.map((genre: Genre) => ({ id: genre.id, name: genre.name }))}
+          />
+        </Suspense>
 
         {/* Similar Shows */}
         {similar.length > 0 && (

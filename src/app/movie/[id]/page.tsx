@@ -1,8 +1,10 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { getMovieDetails } from '@/lib/tmdb'
 import { getImageUrl } from '@/lib/catalog'
 import VideoPlayer from '@/components/VideoPlayer'
 import PlayerGate from '@/components/auth/PlayerGate'
+import RelatedRails from '@/components/RelatedRails'
 import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import TrailerButton from '@/components/TrailerButton'
 import TrackView from '@/components/TrackView'
@@ -77,7 +79,7 @@ export default async function MoviePage({ params, searchParams }: { params: { id
   const movie = await getMovieDetails(params.id)
 
     const cast = movie.credits?.cast?.slice(0, 6) || []
-    const similar = movie.similar?.results?.slice(0, 6) || []
+    const similar = movie.similar?.results?.slice(0, 12) || []
     const trailers = pickTrailers(movie.videos)
     const primaryTrailer = pickPrimaryTrailer(trailers, 'en')
     const franchise = (movie as {
@@ -339,8 +341,13 @@ export default async function MoviePage({ params, searchParams }: { params: { id
                 <div className="w-full min-w-0 max-w-full overflow-hidden">
                   <div className="flex w-full min-w-0 max-w-full gap-4 overflow-x-auto overscroll-x-contain pb-2 px-4 md:px-0">
                   {cast.map((person: CastMember) => (
-                    <div key={person.id} className="w-20 min-w-20 flex-none text-center">
-                      <div className="w-20 h-20 rounded-full overflow-hidden mb-2 bg-white/5 relative">
+                    <Link
+                      key={person.id}
+                      href={`/person/${person.id}`}
+                      aria-label={`View ${person.name} filmography`}
+                      className="group w-20 min-w-20 flex-none rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                      <div className="w-20 h-20 rounded-full overflow-hidden mb-2 bg-white/5 relative ring-0 transition-shadow group-hover:ring-2 group-hover:ring-primary/60">
                         {person.profile_path ? (
                           <Image
                             src={getImageUrl(person.profile_path, 'w500')}
@@ -355,9 +362,9 @@ export default async function MoviePage({ params, searchParams }: { params: { id
                           </div>
                         )}
                       </div>
-                      <p className="text-xs font-medium w-20 truncate">{person.name}</p>
+                      <p className="text-xs font-medium w-20 truncate transition-colors group-hover:text-primary">{person.name}</p>
                       <p className="w-20 truncate text-xs text-muted-foreground">{person.character}</p>
-                    </div>
+                    </Link>
                   ))}
                   </div>
                 </div>
@@ -372,6 +379,15 @@ export default async function MoviePage({ params, searchParams }: { params: { id
             <VideoPlayer tmdbId={params.id} imdbId={movie.external_ids?.imdb_id} type="movie" title={movie.title} isAnime={isAnime} initialServerId={typeof searchParams?.server === 'string' ? searchParams.server : undefined} />
           </PlayerGate>
         </div>
+
+        <Suspense fallback={null}>
+          <RelatedRails
+            mediaType="movie"
+            id={movie.id}
+            cast={cast.map((person: CastMember) => ({ id: person.id, name: person.name }))}
+            genres={genres.map((genre: Genre) => ({ id: genre.id, name: genre.name }))}
+          />
+        </Suspense>
 
         {/* Similar Movies */}
         {similar.length > 0 && (

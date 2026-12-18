@@ -276,6 +276,22 @@ export const getTitleBasics = cache(async (mediaType: 'movie' | 'tv', tmdbId: st
   return res.json()
 })
 
+// Person details + movie/TV credits for cast links and "More with..." rails
+export const getPersonDetails = cache(async (personId: string) => {
+  if (!/^\d{1,9}$/.test(personId)) return null
+
+  const res = await fetchTMDB(
+    `${BASE}/person/${personId}?api_key=${KEY}&append_to_response=combined_credits`,
+    3600
+  )
+  if (!res?.ok) return null
+  try {
+    return await res.json()
+  } catch {
+    return null
+  }
+})
+
 export interface TitleDetailsLite {
   id: number
   title?: string
