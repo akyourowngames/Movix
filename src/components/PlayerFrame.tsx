@@ -140,14 +140,13 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
       if (!cancelled) setFrameScale(compensate ? dpr : 1)
     }
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== probe.contentWindow) return
       const data = event.data as { type?: unknown; innerWidth?: unknown } | null
       if (!data || data.type !== 'movix-frame-probe' || typeof data.innerWidth !== 'number') return
       finish(data.innerWidth < 96)
     }
     window.addEventListener('message', onMessage)
     document.body.appendChild(probe)
-    const timer = window.setTimeout(() => finish(false), 1500)
+    const timer = window.setTimeout(() => finish(true), 1500)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
