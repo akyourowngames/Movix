@@ -330,11 +330,10 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
           sandbox={frameSandbox}
           style={
             frameScale > 1
-              ? ({
+              ? {
                   width: `${frameScale * 100}%`,
                   height: `${frameScale * 100}%`,
-                  zoom: 1 / frameScale,
-                } as React.CSSProperties)
+                }
               : undefined
           }
           onLoad={() => {
