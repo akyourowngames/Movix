@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react'
-import { Play } from 'lucide-react'
+import { Maximize2, Minimize2, Play } from 'lucide-react'
 import { buildEmbedProxyUrl, getHostConfig } from '@/lib/embed-hosts'
 
 const DIRECT_SANDBOX =
@@ -39,12 +39,15 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
   const [blockedUrls, setBlockedUrls] = useState<string[]>([])
   const [toast, setToast] = useState('')
   const [frameScale, setFrameScale] = useState(1)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isPhone, setIsPhone] = useState(false)
   const activeHost = usingFallback && fallbackHost ? fallbackHost : host
   const hostConfig = getHostConfig(activeHost)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const insidePlayerRef = useRef(false)
   const fullscreenPendingRef = useRef(false)
+  const guardBypassRef = useRef(false)
   const probeRef = useRef<AbortController | null>(null)
   const sentRef = useRef(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -103,26 +106,81 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     }
   }, [])
 
-  // Mobile browsers hand embedded frames a viewport divided by the device pixel
-  // ratio, so providers lay out at half size unless the frame is expanded and
-  // visually scaled back down.
+  // Some mobile browsers hand cross-origin frames a viewport divided by the
+  // device pixel ratio. Probe with a tiny cross-origin frame and only expand
+  // the player when the browser actually shows that fault.
   useEffect(() => {
-    const update = () => {
-      const phone =
-        window.matchMedia('(max-width: 767px)').matches &&
-        (window.matchMedia('(pointer: coarse)').matches ||
-          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
-      const dpr = window.devicePixelRatio || 1
-      setFrameScale(phone && dpr > 1.01 ? dpr : 1)
+    const phone =
+      window.matchMedia('(max-width: 767px)').matches &&
+      (window.matchMedia('(pointer: coarse)').matches ||
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
+    setIsPhone(phone)
+    const dpr = window.devicePixelRatio || 1
+    if (!phone || dpr <= 1.01) {
+      setFrameScale(1)
+      return
     }
-    update()
-    window.addEventListener('resize', update)
-    window.addEventListener('orientationchange', update)
+    const probeOrigin = (() => {
+      const { hostname, port } = window.location
+      if (hostname === 'cine-hindi.vercel.app') return 'https://movix-omega-ochre.vercel.app'
+      if (hostname === 'movix-omega-ochre.vercel.app') return 'https://cine-hindi.vercel.app'
+      if (hostname === 'localhost') return `http://127.0.0.1:${port || 80}`
+      if (hostname === '127.0.0.1') return `http://localhost:${port || 80}`
+      return null
+    })()
+    if (!probeOrigin) {
+      setFrameScale(1)
+      return
+    }
+
+    let cancelled = false
+    let settled = false
+    const probe = document.createElement('iframe')
+    probe.src = `${probeOrigin}/api/frame-probe`
+    probe.setAttribute('aria-hidden', 'true')
+    probe.tabIndex = -1
+    probe.style.cssText =
+      'position:fixed;left:-9999px;top:0;width:120px;height:40px;border:0;opacity:0;pointer-events:none'
+
+    const finish = (compensate: boolean) => {
+      if (settled) return
+      settled = true
+      window.removeEventListener('message', onMessage)
+      probe.remove()
+      if (!cancelled) setFrameScale(compensate ? dpr : 1)
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== probeOrigin) return
+      const data = event.data as { type?: unknown; innerWidth?: unknown } | null
+      if (!data || data.type !== 'movix-frame-probe' || typeof data.innerWidth !== 'number') return
+      finish(data.innerWidth < 96)
+    }
+    window.addEventListener('message', onMessage)
+    document.body.appendChild(probe)
+    const timer = window.setTimeout(() => finish(false), 1500)
     return () => {
-      window.removeEventListener('resize', update)
-      window.removeEventListener('orientationchange', update)
+      cancelled = true
+      window.clearTimeout(timer)
+      window.removeEventListener('message', onMessage)
+      probe.remove()
     }
   }, [])
+
+  useEffect(() => {
+    const sync = () => setIsFullscreen(document.fullscreenElement === containerRef.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  const toggleFullscreen = () => {
+    const el = containerRef.current
+    if (!el) return
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => undefined)
+    } else {
+      void el.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined)
+    }
+  }
 
   const sendTelemetry = useCallback(
     (kind: string) => {
@@ -206,8 +264,10 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     }
   }, [armed, autoFallbackMs, fallbackLabel, fallbackSrc, phase, usingFallback])
 
+  const guardEnabled = hostConfig.activationGuard || isPhone
+
   useEffect(() => {
-    if (!hostConfig.activationGuard || !armed || phase !== 'direct-unsandboxed') return
+    if (!guardEnabled || !armed || phase === 'idle' || phase === 'probing') return
     const wrapper = containerRef.current
     const frame = frameRef.current
     if (!wrapper || !frame || !document.fullscreenEnabled) return
@@ -230,6 +290,7 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     document.addEventListener('fullscreenchange', syncFullscreen)
 
     const timer = window.setInterval(() => {
+      if (guardBypassRef.current) return
       if (fullscreenPendingRef.current || !navigator.userActivation?.isActive) return
       if (!insidePlayerRef.current && document.activeElement !== frame) return
       fullscreenPendingRef.current = true
@@ -251,7 +312,7 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
       document.removeEventListener('fullscreenchange', syncFullscreen)
       insidePlayerRef.current = false
     }
-  }, [armed, hostConfig.activationGuard, phase])
+  }, [armed, guardEnabled, phase])
 
   const arm = async () => {
     if (armed) return
@@ -286,10 +347,12 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
   const activeSrc = usingFallback && fallbackSrc ? fallbackSrc : src
   const frameSrc = phase === 'proxy' ? buildEmbedProxyUrl(src) : activeSrc
   const showFrame = phase === 'proxy' || phase === 'direct-sandbox' || phase === 'direct-unsandboxed'
-  const frameSandbox = phase === 'direct-sandbox' ? DIRECT_SANDBOX : undefined
+  // Sandbox popup suppression stays on desktop; phones need plain iframes so
+  // provider mobile players, controls and fullscreen work reliably.
+  const frameSandbox = phase === 'direct-sandbox' && !isPhone ? DIRECT_SANDBOX : undefined
 
   return (
-    <div ref={containerRef} className={`relative h-full w-full overflow-hidden bg-black ${className}`}>
+    <div ref={containerRef} className={`player-frame-root relative h-full w-full overflow-hidden bg-black ${className}`}>
       {!armed && (
         <button
           type="button"
@@ -357,13 +420,36 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
         />
       )}
 
-      <div role="status" aria-live="polite" className="pointer-events-none absolute right-3 top-3 z-20">
+      <div role="status" aria-live="polite" className="pointer-events-none absolute left-3 top-3 z-20">
         {toast && (
           <span className="rounded-full border border-white/15 bg-black/85 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
             {toast}
           </span>
         )}
       </div>
+
+      {armed && (
+        <button
+          type="button"
+          data-player-control="fullscreen"
+          onPointerDown={(event) => {
+            guardBypassRef.current = true
+            window.setTimeout(() => {
+              guardBypassRef.current = false
+            }, 1000)
+            event.stopPropagation()
+          }}
+          onClick={toggleFullscreen}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          className="absolute right-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white shadow-lg backdrop-blur transition-colors hover:bg-black/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
+      )}
 
       {DEBUG && (
         <div className="pointer-events-none absolute bottom-2 left-2 z-20 max-w-[80%] rounded-md border border-white/15 bg-black/80 px-2.5 py-2 font-mono text-[10px] leading-relaxed text-white/80">

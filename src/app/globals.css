@@ -136,6 +136,13 @@
   to { opacity: 1; transform: scale(1); }
 }
 
+.player-frame-root:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: #000;
+}
+
 .watch-party-stage:fullscreen {
   position: relative;
   box-sizing: border-box;
