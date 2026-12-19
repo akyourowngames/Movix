@@ -32,6 +32,8 @@ const vidsrcUrl = (imdbId: string, mediaType: 'movie' | 'tv', season: number, ep
     ? `https://vidsrc.sh/embed/tv/${imdbId}/${season}/${episode}`
     : `https://vidsrc.sh/embed/movie/${imdbId}`
 
+const UNHEALTHY_VIDCORE_PATTERN = /1xbet-official\.wiki|d7oc8z3lu6svo\.cloudfront\.net/i
+
 const probeVidcore = async (url: string): Promise<boolean> => {
   try {
     const response = await fetch(url, {
@@ -42,6 +44,7 @@ const probeVidcore = async (url: string): Promise<boolean> => {
     })
     if (!response.ok) return false
     const body = (await response.text()).slice(0, 8_000)
+    if (UNHEALTHY_VIDCORE_PATTERN.test(body)) return false
     return /framextv/i.test(body)
   } catch {
     return false
@@ -61,7 +64,6 @@ const resolveUncached = async (options: {
   const vidcoreLive = await probeVidcore(vcUrl)
 
   const sources: VidcoreFallbackSource[] = []
-  if (vidcoreLive) sources.push({ id: 'vidcore', label: 'VidCore', url: vcUrl })
   if (imdb) {
     sources.push({
       id: 'vidsrc',
@@ -69,6 +71,7 @@ const resolveUncached = async (options: {
       url: vidsrcUrl(imdb, options.mediaType, options.season, options.episode),
     })
   }
+  if (vidcoreLive) sources.push({ id: 'vidcore', label: 'VidCore', url: vcUrl })
   if (sources.length === 0) return null
 
   const requested =

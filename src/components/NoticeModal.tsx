@@ -60,7 +60,7 @@ export default function NoticeModal({
       {open ? (
         <motion.div
           key="notice-modal"
-          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -75,7 +75,7 @@ export default function NoticeModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby={labelledBy}
-            className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-primary/25 bg-zinc-950/95 p-5 shadow-[0_28px_90px_-24px_rgba(0,0,0,0.95)] outline-none sm:p-6"
+            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-primary/25 bg-zinc-950/95 p-5 shadow-[0_28px_90px_-24px_rgba(0,0,0,0.95)] outline-none sm:max-h-[85dvh] sm:p-6"
             initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
@@ -93,7 +93,7 @@ export default function NoticeModal({
                   >
                     {title}
                   </h2>
-                  <p className="mt-0.5 text-xs uppercase tracking-[0.18em] text-white/35">
+                  <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-white/35">
                     {eyebrow}
                   </p>
                 </div>

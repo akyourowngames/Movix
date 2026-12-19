@@ -196,7 +196,7 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
       />
       {/* Backdrop */}
       {show.backdrop_path && (
-        <div className="absolute top-0 left-0 w-full h-[50vh] md:h-[70vh] overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-[42vh] sm:h-[50vh] md:h-[70vh] overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/60 to-background z-10" />
           <Image
             src={getImageUrl(show.backdrop_path, 'w1280')}
@@ -209,11 +209,11 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
         </div>
       )}
 
-      <div className="page-shell relative z-20 pt-28 sm:pt-32 md:pt-36">
-        <div className="mb-12 grid min-w-0 gap-6 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="page-shell relative z-20 pt-24 sm:pt-32 md:pt-36">
+        <div className="mb-8 grid min-w-0 gap-5 sm:mb-12 sm:gap-6 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 lg:grid-cols-[280px_minmax(0,1fr)]">
           {/* Poster */}
           <div className="flex min-w-0 justify-center md:justify-start">
-            <div className="relative flex aspect-[2/3] w-48 items-center justify-center overflow-hidden rounded-lg bg-white/5 sm:w-56 md:w-full">
+            <div className="relative flex aspect-[2/3] w-32 items-center justify-center overflow-hidden rounded-lg bg-white/5 sm:w-56 md:w-full">
               {show.poster_path ? (
                 <Image
                   src={getImageUrl(show.poster_path)}
@@ -233,7 +233,7 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
           </div>
 
           {/* Details */}
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-5 sm:space-y-6">
             <div>
               <h1 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold mb-3">{show.name}</h1>
               {show.original_name !== show.name && (
@@ -283,10 +283,10 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
               <a
                 href="#player"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-bold text-black transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-black transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:px-5"
               >
                 <Play className="h-4 w-4 fill-current" />
                 <span className="lang-en">Watch Now</span>
@@ -294,13 +294,17 @@ export default async function TVPage({ params, searchParams }: { params: { id: s
               </a>
               <Link
                 href={`/downloads/tv/${params.id}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-5 text-sm font-bold text-white transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-bold text-white transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:px-5"
               >
                 <Download className="h-4 w-4" />
                 <span className="lang-en">Download</span>
                 <span className="lang-hi">डाउनलोड</span>
               </Link>
-              <TrailerButton trailers={trailers} title={show.name} />
+              <TrailerButton
+                trailers={trailers}
+                title={show.name}
+                className="col-span-2 w-full justify-center sm:col-span-1 sm:w-auto"
+              />
             </div>
 
             <p className="text-white/80 leading-relaxed text-sm md:text-base">{show.overview || 'No synopsis is available for this series yet.'}</p>

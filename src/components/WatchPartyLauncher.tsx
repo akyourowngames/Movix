@@ -12,6 +12,7 @@ interface WatchPartyLauncherProps {
   mediaType?: 'movie' | 'tv'
   season?: number
   episode?: number
+  fullWidth?: boolean
 }
 
 interface CreateRoomResponse {
@@ -20,7 +21,7 @@ interface CreateRoomResponse {
   error?: string
 }
 
-export default function WatchPartyLauncher({ movieId, title, backdropPath, mediaType = 'movie', season, episode }: WatchPartyLauncherProps) {
+export default function WatchPartyLauncher({ movieId, title, backdropPath, mediaType = 'movie', season, episode, fullWidth = false }: WatchPartyLauncherProps) {
   const router = useRouter()
   const pathname = usePathname()
   const { user, configured } = useAuth()
@@ -66,13 +67,13 @@ export default function WatchPartyLauncher({ movieId, title, backdropPath, media
   }
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className={`flex flex-col items-start gap-1 ${fullWidth ? 'w-full sm:w-auto' : ''}`}>
       <button
         type="button"
         onClick={startParty}
         disabled={loading}
         aria-busy={loading}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:border-primary/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
+        className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:border-primary/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60 ${fullWidth ? 'w-full justify-center sm:w-auto' : ''}`}
       >
         {loading ? (
           <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />

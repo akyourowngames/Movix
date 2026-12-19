@@ -12,9 +12,11 @@ import {
 export default function TrailerButton({
   trailers,
   title,
+  className = '',
 }: {
   trailers: TrailerOption[]
   title: string
+  className?: string
 }) {
   const [open, setOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -71,7 +73,7 @@ export default function TrailerButton({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 text-sm font-semibold text-white transition-colors hover:border-primary/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 text-sm font-semibold text-white transition-colors hover:border-primary/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
       >
         <Play className="h-4 w-4 fill-current" />
         <span className="lang-en">Watch Trailer</span>

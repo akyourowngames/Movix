@@ -44,13 +44,13 @@ const cinezo = (path: string) => `https://player.cinezo.live/embed/${path}?${CIN
 const SERVERS: StreamServer[] = [
   {
     id: 'vidcore',
-    name: 'VidCore',
+    name: 'VidSrc',
     kind: 'resolver',
     movie: (id: string, imdbId?: string) =>
       `/api/vidcore-vidsrc?type=movie&tmdbId=${encodeURIComponent(id)}&imdb=${encodeURIComponent(imdbId || '')}`,
     tv: (id: string, s: number, e: number, imdbId?: string) =>
       `/api/vidcore-vidsrc?type=tv&tmdbId=${encodeURIComponent(id)}&season=${s}&episode=${e}&imdb=${encodeURIComponent(imdbId || '')}`,
-    note: 'VidCore → VidSrc auto-failover',
+    note: 'VidSrc primary • VidCore fallback',
     languages: ['hi', 'en'],
   },
   {
