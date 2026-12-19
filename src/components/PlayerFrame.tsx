@@ -38,6 +38,7 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
   const [blockedCount, setBlockedCount] = useState(0)
   const [blockedUrls, setBlockedUrls] = useState<string[]>([])
   const [toast, setToast] = useState('')
+  const [frameScale, setFrameScale] = useState(1)
   const activeHost = usingFallback && fallbackHost ? fallbackHost : host
   const hostConfig = getHostConfig(activeHost)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
@@ -99,6 +100,27 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
   useEffect(() => {
     return () => {
       if (toastTimer.current) clearTimeout(toastTimer.current)
+    }
+  }, [])
+
+  // Mobile browsers hand embedded frames a viewport divided by the device pixel
+  // ratio, so providers lay out at half size unless the frame is expanded and
+  // visually scaled back down.
+  useEffect(() => {
+    const update = () => {
+      const phone =
+        window.matchMedia('(max-width: 767px)').matches &&
+        (window.matchMedia('(pointer: coarse)').matches ||
+          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
+      const dpr = window.devicePixelRatio || 1
+      setFrameScale(phone && dpr > 1.01 ? dpr : 1)
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
     }
   }, [])
 
@@ -306,6 +328,15 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
           allowFullScreen={allowFullScreen}
           referrerPolicy="origin"
           sandbox={frameSandbox}
+          style={
+            frameScale > 1
+              ? ({
+                  width: `${frameScale * 100}%`,
+                  height: `${frameScale * 100}%`,
+                  zoom: 1 / frameScale,
+                } as React.CSSProperties)
+              : undefined
+          }
           onLoad={() => {
             setLoaded(true)
             onReady?.()
