@@ -1,3 +1,6 @@
+export const DIRECT_SANDBOX =
+  'allow-scripts allow-same-origin allow-forms allow-downloads allow-presentation allow-pointer-lock allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
+
 export interface EmbedHostConfig {
   embedUrlPattern: string
   rewriteAssets: boolean

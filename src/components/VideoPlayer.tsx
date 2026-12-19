@@ -14,6 +14,7 @@ import {
 } from '@/lib/watchPartyProtocol'
 import { useLanguage } from '@/components/LanguageProvider'
 import PlayerFrame from '@/components/PlayerFrame'
+import { getHostConfig, DIRECT_SANDBOX } from '@/lib/embed-hosts'
 
 const HLSPlayer = dynamic(() => import('@/components/HLSPlayer'), {
   ssr: false,
@@ -428,6 +429,8 @@ export default function VideoPlayer({
       return ''
     }
   })()
+  const iframeSandbox =
+    getHostConfig(iframeHost).frameSandbox === 'direct' ? DIRECT_SANDBOX : undefined
   const vidcoreFallbackSrc =
     isVidcorePair && resolved?.provider === 'vidcore'
       ? sourceOptions.find((source) => source.id === 'vidsrc')?.url
@@ -864,6 +867,7 @@ export default function VideoPlayer({
                   : 'autoplay; encrypted-media; picture-in-picture; fullscreen'
               }
               referrerPolicy="origin"
+              sandbox={iframeSandbox}
               onLoad={() => {
                 postReanimePrefs()
                 setLoading(false)

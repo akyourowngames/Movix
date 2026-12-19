@@ -2,10 +2,8 @@
 
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react'
 import { Maximize2, Minimize2, Play } from 'lucide-react'
-import { buildEmbedProxyUrl, getHostConfig } from '@/lib/embed-hosts'
+import { buildEmbedProxyUrl, getHostConfig, DIRECT_SANDBOX } from '@/lib/embed-hosts'
 
-const DIRECT_SANDBOX =
-  'allow-scripts allow-same-origin allow-forms allow-downloads allow-presentation allow-pointer-lock allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
 const FRAME_ALLOW = 'autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write'
 const BLOCKED_KINDS = new Set(['window.open', 'anchor', 'middle-click', 'assign', 'form', 'nav'])
 const DEBUG = process.env.NEXT_PUBLIC_DEBUG_EMBED === '1'
