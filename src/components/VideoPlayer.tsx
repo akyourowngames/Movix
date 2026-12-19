@@ -207,6 +207,7 @@ export default function VideoPlayer({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [iframeKey, setIframeKey] = useState(0)
+  const [isPhone, setIsPhone] = useState(false)
   const [frameIdentity, setFrameIdentity] = useState(`${tmdbId}:${type}:${season}:${episode}`)
   const [resolved, setResolved] = useState<{
     src: string
@@ -283,6 +284,18 @@ export default function VideoPlayer({
   }, [tmdbId, type, season, episode, serverIndex, prefs.lang, iframeKey])
 
   // Prefer AutoEmbed on phones unless the user already chose a server.
+  useEffect(() => {
+    const compute = () => {
+      const narrow = window.matchMedia('(max-width: 767px)').matches
+      const coarse = window.matchMedia('(pointer: coarse)').matches
+      const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+      setIsPhone(narrow && (coarse || mobileUa))
+    }
+    compute()
+    window.addEventListener('resize', compute)
+    return () => window.removeEventListener('resize', compute)
+  }, [])
+
   useEffect(() => {
     if (mobileDefaultApplied.current) return
     mobileDefaultApplied.current = true
@@ -835,27 +848,55 @@ export default function VideoPlayer({
             }}
           />
         ) : iframeSrc ? (
-          <PlayerFrame
-            key={`player-${serverIndex}-${iframeKey}-${frameIdentity}`}
-            ref={iframeRef}
-            src={iframeSrc}
-            host={iframeHost}
-            title={title}
-            allowFullScreen={!watchPartyPlayerId}
-            fallbackSrc={vidcoreFallbackSrc}
-            fallbackHost="vidsrc.sh"
-            fallbackLabel="VidSrc"
-            autoFallbackMs={12_000}
-            onReady={() => {
-              postReanimePrefs()
-              setLoading(false)
-              setError(false)
-            }}
-            onError={() => {
-              setLoading(false)
-              setError(true)
-            }}
-          />
+          isPhone ? (
+            <iframe
+              key={`player-${serverIndex}-${iframeKey}-${frameIdentity}`}
+              ref={iframeRef}
+              src={iframeSrc}
+              title={title ? `Video player for ${title}` : `Video player from ${currentServer.name}`}
+              className={`h-full w-full transition-opacity duration-500 ${
+                loading || error ? 'opacity-0' : 'opacity-100'
+              }`}
+              allowFullScreen={!watchPartyPlayerId}
+              allow={
+                watchPartyPlayerId
+                  ? 'autoplay; encrypted-media; picture-in-picture'
+                  : 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+              }
+              referrerPolicy="origin"
+              onLoad={() => {
+                postReanimePrefs()
+                setLoading(false)
+                setError(false)
+              }}
+              onError={() => {
+                setLoading(false)
+                setError(true)
+              }}
+            />
+          ) : (
+            <PlayerFrame
+              key={`player-${serverIndex}-${iframeKey}-${frameIdentity}`}
+              ref={iframeRef}
+              src={iframeSrc}
+              host={iframeHost}
+              title={title}
+              allowFullScreen={!watchPartyPlayerId}
+              fallbackSrc={vidcoreFallbackSrc}
+              fallbackHost="vidsrc.sh"
+              fallbackLabel="VidSrc"
+              autoFallbackMs={12_000}
+              onReady={() => {
+                postReanimePrefs()
+                setLoading(false)
+                setError(false)
+              }}
+              onError={() => {
+                setLoading(false)
+                setError(true)
+              }}
+            />
+          )
         ) : null}
         {upNext && nextEpisode != null && (
           <div
