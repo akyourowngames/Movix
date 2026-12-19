@@ -8,6 +8,25 @@ export interface ReleaseNote {
 /** Newest first. Bump the id of the first entry on every deploy. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2026-12-18-open-guest',
+    date: '2026-12-18',
+    title: { en: "What's new", hi: 'नया क्या है' },
+    items: [
+      {
+        en: 'CineHindi is open to everyone again — watch every title as a guest with no account needed.',
+        hi: 'CineHindi फिर से सबके लिए खुला है — बिना अकाउंट के हर टाइटल गेस्ट के रूप में देखें।',
+      },
+      {
+        en: 'Signing in is optional: create a free account only when you want your watchlist, history, resume points and XP synced across devices.',
+        hi: 'साइन इन करना अब आपकी मर्ज़ी है: वॉचलिस्ट, हिस्ट्री, रिज़्यूम पॉइंट्स और XP को हर डिवाइस पर सिंक करने के लिए ही फ्री अकाउंट बनाएं।',
+      },
+      {
+        en: 'Downloads, profile and watch history are open to guests too.',
+        hi: 'डाउनलोड, प्रोफ़ाइल और देखने का इतिहास भी अब गेस्ट के लिए खुले हैं।',
+      },
+    ],
+  },
+  {
     id: '2026-12-07-player',
     date: '2026-12-07',
     title: { en: "What's new", hi: 'नया क्या है' },
@@ -38,29 +57,6 @@ export const RELEASES: ReleaseNote[] = [
       {
         en: 'Feedback stays linked to your account now — send it once and track its status on the roadmap under “Your requests”.',
         hi: 'फीडबैक अब आपके अकाउंट से जुड़ा रहता है — एक बार भेजें और रोडमैप पर “आपके अनुरोध” में स्थिति देखें।',
-      },
-    ],
-  },
-  {
-    id: '2026-12-03-signin',
-    date: '2026-12-03',
-    title: { en: "What's new", hi: 'नया क्या है' },
-    items: [
-      {
-        en: 'CineHindi is now members-only — sign in once and the doors stay open on every visit.',
-        hi: 'CineHindi अब मेंबर्स-ओनली है — एक बार साइन इन करें और हर विज़िट पर एंट्री बनी रहेगी।',
-      },
-      {
-        en: 'Why? A real account helps us count real movie lovers (not bots), so we know exactly how many people we are building for.',
-        hi: 'क्यों? असली अकाउंट से हमें पता चलता है कि कितने असली सिनेमा-प्रेमी हमारे साथ हैं (बॉट्स नहीं) — और हम आपके लिए बेहतर बना सकते हैं।',
-      },
-      {
-        en: 'It also makes your experience better — watchlist, history and resume points follow you on every device, every time.',
-        hi: 'इससे आपका अनुभव भी बेहतर होता है — वॉचलिस्ट, हिस्ट्री और रिज़्यूम पॉइंट हर डिवाइस पर आपके साथ रहते हैं।',
-      },
-      {
-        en: 'It takes seconds with email or Google, and your data stays private — always.',
-        hi: 'ईमेल या Google से कुछ ही सेकंड में साइन इन करें — आपका डेटा हमेशा निजी रहेगा।',
       },
     ],
   },

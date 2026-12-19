@@ -3,7 +3,6 @@ import type { Metadata } from 'next'
 import { getMovieDetails } from '@/lib/tmdb'
 import { getImageUrl } from '@/lib/catalog'
 import VideoPlayer from '@/components/VideoPlayer'
-import PlayerGate from '@/components/auth/PlayerGate'
 import RelatedRails from '@/components/RelatedRails'
 import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import TrailerButton from '@/components/TrailerButton'
@@ -375,9 +374,7 @@ export default async function MoviePage({ params, searchParams }: { params: { id
 
         {/* Video Player */}
         <div id="player" className="scroll-mt-28">
-          <PlayerGate>
-            <VideoPlayer tmdbId={params.id} imdbId={movie.external_ids?.imdb_id} type="movie" title={movie.title} isAnime={isAnime} initialServerId={typeof searchParams?.server === 'string' ? searchParams.server : undefined} />
-          </PlayerGate>
+          <VideoPlayer tmdbId={params.id} imdbId={movie.external_ids?.imdb_id} type="movie" title={movie.title} isAnime={isAnime} initialServerId={typeof searchParams?.server === 'string' ? searchParams.server : undefined} />
         </div>
 
         <Suspense fallback={null}>

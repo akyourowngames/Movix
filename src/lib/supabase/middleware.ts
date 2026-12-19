@@ -5,8 +5,8 @@ import type { Database } from './types'
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-/** Routes that require a session. Everything else is public browsing. */
-const PROTECTED_PREFIXES = ['/profile', '/account', '/admin', '/watch-party', '/downloads', '/history']
+/** Only account-bound or social routes need a session; titles, playback, profile, history and downloads are open to guests. */
+const PROTECTED_PREFIXES = ['/account', '/admin', '/watch-party']
 
 const AUTH_PATHS = new Set(['/login', '/signup'])
 

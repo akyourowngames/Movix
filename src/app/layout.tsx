@@ -6,7 +6,6 @@ import Footer from '@/components/Footer'
 import ChromeGate from '@/components/ChromeGate'
 import AnalyticsTracker from '@/components/AnalyticsTracker'
 import { AuthProvider } from '@/components/AuthProvider'
-import GuestWatchPrompt from '@/components/auth/GuestWatchPrompt'
 import { LanguageProvider } from '@/components/LanguageProvider'
 import { ToastProvider } from '@/components/ui/toast'
 import { FeedbackProvider } from '@/components/feedback/FeedbackProvider'
@@ -143,7 +142,6 @@ export default function RootLayout({
                     <Navbar />
                   </ChromeGate>
                   {children}
-                  <GuestWatchPrompt />
                   <ChromeGate>
                     <Footer />
                   </ChromeGate>
