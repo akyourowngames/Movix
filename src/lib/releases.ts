@@ -8,21 +8,17 @@ export interface ReleaseNote {
 /** Newest first. Bump the id of the first entry on every deploy. */
 export const RELEASES: ReleaseNote[] = [
   {
-    id: '2026-12-18-open-guest',
-    date: '2026-12-18',
+    id: '2026-12-19-signin-required',
+    date: '2026-12-19',
     title: { en: "What's new", hi: 'नया क्या है' },
     items: [
       {
-        en: 'CineHindi is open to everyone again — watch every title as a guest with no account needed.',
-        hi: 'CineHindi फिर से सबके लिए खुला है — बिना अकाउंट के हर टाइटल गेस्ट के रूप में देखें।',
+        en: 'Watching and downloads now require a free account — sign in once and you stay signed in on every visit.',
+        hi: 'देखने और डाउनलोड के लिए अब फ्री अकाउंट ज़रूरी है — एक बार साइन इन करें और हर विज़िट पर साइन इन रहेंगे।',
       },
       {
-        en: 'Signing in is optional: create a free account only when you want your watchlist, history, resume points and XP synced across devices.',
-        hi: 'साइन इन करना अब आपकी मर्ज़ी है: वॉचलिस्ट, हिस्ट्री, रिज़्यूम पॉइंट्स और XP को हर डिवाइस पर सिंक करने के लिए ही फ्री अकाउंट बनाएं।',
-      },
-      {
-        en: 'Downloads, profile and watch history are open to guests too.',
-        hi: 'डाउनलोड, प्रोफ़ाइल और देखने का इतिहास भी अब गेस्ट के लिए खुले हैं।',
+        en: 'Signing in keeps your watchlist, history, resume points and XP synced across devices.',
+        hi: 'साइन इन करने से आपकी वॉचलिस्ट, हिस्ट्री, रिज़्यूम पॉइंट्स और XP हर डिवाइस पर सिंक रहते हैं।',
       },
     ],
   },

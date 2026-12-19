@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ChevronDown, Play } from 'lucide-react'
 import VideoPlayer from '@/components/VideoPlayer'
+import PlayerGate from '@/components/auth/PlayerGate'
 import WatchPartyLauncher from '@/components/WatchPartyLauncher'
 import { useAuth } from '@/components/AuthProvider'
 import { fetchPlayback } from '@/lib/cloud'
@@ -547,19 +548,21 @@ export default function SeasonSelector({ tmdbId, imdbId, seasons, showTitle, isA
               episode={selectedEpisode}
             />
           </div>
-          <VideoPlayer
-            tmdbId={tmdbId}
-            imdbId={imdbId}
-            type="tv"
-            season={selectedSeason}
-            episode={selectedEpisode}
-            title={`${showTitle} - S${selectedSeason}E${selectedEpisode}`}
-            isAnime={isAnime}
-            seasonName={currentSeason?.name}
-            initialServerId={initialServerId ?? resumeServerId}
-            nextEpisode={nextEpisode?.episode_number}
-            onPlayNext={nextEpisode ? playNextEpisode : undefined}
-          />
+          <PlayerGate>
+            <VideoPlayer
+              tmdbId={tmdbId}
+              imdbId={imdbId}
+              type="tv"
+              season={selectedSeason}
+              episode={selectedEpisode}
+              title={`${showTitle} - S${selectedSeason}E${selectedEpisode}`}
+              isAnime={isAnime}
+              seasonName={currentSeason?.name}
+              initialServerId={initialServerId ?? resumeServerId}
+              nextEpisode={nextEpisode?.episode_number}
+              onPlayNext={nextEpisode ? playNextEpisode : undefined}
+            />
+          </PlayerGate>
         </>
       ) : (
         <div
