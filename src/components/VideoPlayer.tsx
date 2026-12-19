@@ -732,7 +732,7 @@ export default function VideoPlayer({
       </section>
 
       {/* Player */}
-      <div className="watch-party-video-frame relative w-full aspect-video bg-zinc-950 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+      <div className="watch-party-video-frame relative h-[68dvh] max-h-[680px] min-h-[420px] w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 shadow-2xl md:aspect-video md:h-auto md:max-h-none md:min-h-0">
         <XpToast beat={lastBeat} />
         {/* Loading State */}
         {loading && !error && !iframeSrc && (
