@@ -208,7 +208,6 @@ export default function VideoPlayer({
   const [error, setError] = useState(false)
   const [iframeKey, setIframeKey] = useState(0)
   const [isPhone, setIsPhone] = useState(false)
-  const [mobileFrameScale, setMobileFrameScale] = useState(1)
   const [frameIdentity, setFrameIdentity] = useState(`${tmdbId}:${type}:${season}:${episode}`)
   const [resolved, setResolved] = useState<{
     src: string
@@ -296,11 +295,6 @@ export default function VideoPlayer({
     window.addEventListener('resize', compute)
     return () => window.removeEventListener('resize', compute)
   }, [])
-
-  useEffect(() => {
-    const dpr = window.devicePixelRatio || 1
-    setMobileFrameScale(isPhone && dpr > 1.01 ? dpr : 1)
-  }, [isPhone])
 
   useEffect(() => {
     if (mobileDefaultApplied.current) return
@@ -870,14 +864,6 @@ export default function VideoPlayer({
                   : 'autoplay; encrypted-media; picture-in-picture; fullscreen'
               }
               referrerPolicy="origin"
-              style={
-                mobileFrameScale > 1
-                  ? {
-                      width: `${mobileFrameScale * 100}%`,
-                      height: `${mobileFrameScale * 100}%`,
-                    }
-                  : undefined
-              }
               onLoad={() => {
                 postReanimePrefs()
                 setLoading(false)

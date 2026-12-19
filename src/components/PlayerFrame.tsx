@@ -38,7 +38,6 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
   const [blockedCount, setBlockedCount] = useState(0)
   const [blockedUrls, setBlockedUrls] = useState<string[]>([])
   const [toast, setToast] = useState('')
-  const [frameScale, setFrameScale] = useState(1)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isPhone, setIsPhone] = useState(false)
   const activeHost = usingFallback && fallbackHost ? fallbackHost : host
@@ -106,53 +105,12 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
     }
   }, [])
 
-  // Some mobile browsers hand cross-origin frames a viewport divided by the
-  // device pixel ratio. Probe with a tiny cross-origin frame and only expand
-  // the player when the browser actually shows that fault.
   useEffect(() => {
     const phone =
       window.matchMedia('(max-width: 767px)').matches &&
       (window.matchMedia('(pointer: coarse)').matches ||
         /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
     setIsPhone(phone)
-    const dpr = window.devicePixelRatio || 1
-    if (!phone || dpr <= 1.01) {
-      setFrameScale(1)
-      return
-    }
-
-    let cancelled = false
-    let settled = false
-    const probe = document.createElement('iframe')
-    probe.setAttribute('sandbox', 'allow-scripts')
-    probe.setAttribute('aria-hidden', 'true')
-    probe.tabIndex = -1
-    probe.style.cssText =
-      'position:fixed;left:-9999px;top:0;width:120px;height:40px;border:0;opacity:0;pointer-events:none'
-    probe.src =
-      "data:text/html,<script>parent.postMessage({type:'movix-frame-probe',innerWidth:innerWidth},'*')</script>"
-
-    const finish = (compensate: boolean) => {
-      if (settled) return
-      settled = true
-      window.removeEventListener('message', onMessage)
-      probe.remove()
-      if (!cancelled) setFrameScale(compensate ? dpr : 1)
-    }
-    const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: unknown; innerWidth?: unknown } | null
-      if (!data || data.type !== 'movix-frame-probe' || typeof data.innerWidth !== 'number') return
-      finish(data.innerWidth < 96)
-    }
-    window.addEventListener('message', onMessage)
-    document.body.appendChild(probe)
-    const timer = window.setTimeout(() => finish(true), 1500)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-      window.removeEventListener('message', onMessage)
-      probe.remove()
-    }
   }, [])
 
   useEffect(() => {
@@ -380,14 +338,6 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
           allowFullScreen={allowFullScreen}
           referrerPolicy="origin"
           sandbox={frameSandbox}
-          style={
-            frameScale > 1
-              ? {
-                  width: `${frameScale * 100}%`,
-                  height: `${frameScale * 100}%`,
-                }
-              : undefined
-          }
           onLoad={() => {
             setLoaded(true)
             onReady?.()
