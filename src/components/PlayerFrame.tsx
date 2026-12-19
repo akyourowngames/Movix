@@ -120,27 +120,17 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
       setFrameScale(1)
       return
     }
-    const probeOrigin = (() => {
-      const { hostname, port } = window.location
-      if (hostname === 'cine-hindi.vercel.app') return 'https://movix-omega-ochre.vercel.app'
-      if (hostname === 'movix-omega-ochre.vercel.app') return 'https://cine-hindi.vercel.app'
-      if (hostname === 'localhost') return `http://127.0.0.1:${port || 80}`
-      if (hostname === '127.0.0.1') return `http://localhost:${port || 80}`
-      return null
-    })()
-    if (!probeOrigin) {
-      setFrameScale(1)
-      return
-    }
 
     let cancelled = false
     let settled = false
     const probe = document.createElement('iframe')
-    probe.src = `${probeOrigin}/api/frame-probe`
+    probe.setAttribute('sandbox', 'allow-scripts')
     probe.setAttribute('aria-hidden', 'true')
     probe.tabIndex = -1
     probe.style.cssText =
       'position:fixed;left:-9999px;top:0;width:120px;height:40px;border:0;opacity:0;pointer-events:none'
+    probe.src =
+      "data:text/html,<script>parent.postMessage({type:'movix-frame-probe',innerWidth:innerWidth},'*')</script>"
 
     const finish = (compensate: boolean) => {
       if (settled) return
@@ -150,7 +140,7 @@ const PlayerFrame = forwardRef<HTMLIFrameElement, PlayerFrameProps>(function Pla
       if (!cancelled) setFrameScale(compensate ? dpr : 1)
     }
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== probeOrigin) return
+      if (event.source !== probe.contentWindow) return
       const data = event.data as { type?: unknown; innerWidth?: unknown } | null
       if (!data || data.type !== 'movix-frame-probe' || typeof data.innerWidth !== 'number') return
       finish(data.innerWidth < 96)
