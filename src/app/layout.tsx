@@ -5,6 +5,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import ChromeGate from '@/components/ChromeGate'
 import AnalyticsTracker from '@/components/AnalyticsTracker'
+import ImageFallbackWatcher from '@/components/ImageFallbackWatcher'
 import { AuthProvider } from '@/components/AuthProvider'
 import { LanguageProvider } from '@/components/LanguageProvider'
 import { ToastProvider } from '@/components/ui/toast'
@@ -160,6 +161,7 @@ export default function RootLayout({
                 </ChromeGate>
                 <ServiceWorkerRegistrar />
                 <AnalyticsTracker />
+                <ImageFallbackWatcher />
                 <OAuthErrorRedirect />
                 <PushOptIn />
                 <MonetagInPagePush />

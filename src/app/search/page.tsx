@@ -397,39 +397,38 @@ function SearchPageContent() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
             />
-            <motion.section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="mobile-filter-title"
-              ref={filterDialogRef}
-              onKeyDown={handleFilterDialogKeyDown}
-              className="fixed inset-x-0 bottom-0 z-[61] flex max-h-[85dvh] flex-col rounded-t-3xl border border-white/10 bg-zinc-950 shadow-2xl [padding-bottom:env(safe-area-inset-bottom)] lg:hidden"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.2, 0, 0, 1] }}
-            >
-              <div className="flex justify-center pt-3" aria-hidden="true">
-                <span className="h-1 w-10 rounded-full bg-white/25" />
-              </div>
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+            <div className="pointer-events-none fixed inset-0 z-[61] flex items-center justify-center p-4 lg:hidden">
+              <motion.section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mobile-filter-title"
+                ref={filterDialogRef}
+                onKeyDown={handleFilterDialogKeyDown}
+                className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 shadow-2xl [padding-bottom:env(safe-area-inset-bottom,0px)]"
+                initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.98 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.2, 0, 0, 1] }}
+              >
+                <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
                 <h2 id="mobile-filter-title" className="font-display text-xl font-bold">{l('Filters', 'फ़िल्टर')}</h2>
                 <button type="button" onClick={() => setShowFilters(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={l('Close filters', 'फ़िल्टर बंद करें')}>
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
-                {filterControls}
-              </div>
-              <div className="flex gap-3 border-t border-white/10 bg-zinc-950 px-5 py-4">
-                <button type="button" onClick={() => { setSelectedGenres([]); setMinRating(0); setYearRange([1980, new Date().getFullYear()]) }} className="min-h-12 flex-1 rounded-xl border border-white/15 px-4 text-sm font-medium text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                  {l('Reset', 'रीसेट')}
-                </button>
-                <button type="button" onClick={() => setShowFilters(false)} className="min-h-12 flex-[2] rounded-xl bg-primary px-4 text-sm font-semibold text-black transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950">
-                  {l(`Show ${results.length} results`, `${results.length} परिणाम दिखाएँ`)}
-                </button>
-              </div>
-            </motion.section>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+                  {filterControls}
+                </div>
+                <div className="flex gap-3 border-t border-white/10 bg-zinc-950 px-5 py-4">
+                  <button type="button" onClick={() => { setSelectedGenres([]); setMinRating(0); setYearRange([1980, new Date().getFullYear()]) }} className="min-h-12 flex-1 rounded-xl border border-white/15 px-4 text-sm font-medium text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    {l('Reset', 'रीसेट')}
+                  </button>
+                  <button type="button" onClick={() => setShowFilters(false)} className="min-h-12 flex-[2] rounded-xl bg-primary px-4 text-sm font-semibold text-black transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950">
+                    {l(`Show ${results.length} results`, `${results.length} परिणाम दिखाएँ`)}
+                  </button>
+                </div>
+              </motion.section>
+            </div>
           </>
         )}
       </AnimatePresence>

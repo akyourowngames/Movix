@@ -144,11 +144,15 @@ export default function InstallPrompt() {
   if (mode === 'hidden' || isOpen) return null
 
   return (
-    <div className="fixed inset-x-3 bottom-20 z-30 sm:inset-x-auto sm:bottom-5 sm:left-4 sm:w-[340px]">
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm sm:inset-auto sm:bottom-5 sm:left-4 sm:z-30 sm:block sm:w-[340px] sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+      onClick={close}
+    >
       <div
         role="dialog"
         aria-label={l('Install CineHindi', 'CineHindi इंस्टॉल करें')}
-        className="rounded-2xl border border-white/10 bg-zinc-950/95 p-4 shadow-2xl backdrop-blur-xl animate-[soft-rise-in_180ms_ease-out]"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl border border-white/10 bg-zinc-950/95 p-4 shadow-2xl backdrop-blur-xl animate-[soft-rise-in_180ms_ease-out] sm:max-w-none"
       >
         <div className="flex items-start gap-3">
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">

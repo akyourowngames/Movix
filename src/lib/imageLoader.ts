@@ -18,7 +18,7 @@ export default function imageLoader({ src, width }: LoaderArgs) {
     if (slash >= 0) {
       const path = rest.slice(slash + 1)
       const size = TMDB_WIDTHS.find((candidate) => candidate >= width) ?? 1280
-      return `${TMDB_BASE}w${size}/${path}`
+      return `/api/image?size=w${size}&path=${encodeURIComponent(`/${path}`)}`
     }
   }
 

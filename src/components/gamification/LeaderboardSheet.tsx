@@ -33,7 +33,7 @@ export const LeaderboardSheet = ({ open, onClose }: { open: boolean; onClose: ()
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -44,12 +44,12 @@ export const LeaderboardSheet = ({ open, onClose }: { open: boolean; onClose: ()
             role="dialog"
             aria-modal="true"
             aria-label={l('Leaderboard', 'लीडरबोर्ड')}
-            initial={reduce ? undefined : { y: 32, opacity: 0, scale: 0.98 }}
+            initial={reduce ? undefined : { y: 12, opacity: 0, scale: 0.97 }}
             animate={reduce ? undefined : { y: 0, opacity: 1, scale: 1 }}
-            exit={reduce ? undefined : { y: 24, opacity: 0 }}
+            exit={reduce ? undefined : { y: 10, opacity: 0, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
             onClick={(event) => event.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0b0c12] p-4 shadow-2xl sm:rounded-3xl sm:p-6"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0c12] p-4 shadow-2xl sm:max-h-[85dvh] sm:rounded-3xl sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">

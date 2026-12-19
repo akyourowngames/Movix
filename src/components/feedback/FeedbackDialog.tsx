@@ -149,7 +149,7 @@ export default function FeedbackDialog({ open, onClose }: FeedbackDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="feedback-title"
@@ -160,7 +160,7 @@ export default function FeedbackDialog({ open, onClose }: FeedbackDialogProps) {
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-zinc-950/95 p-5 shadow-2xl outline-none animate-[soft-rise-in_180ms_ease-out] sm:p-6"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-zinc-950/95 p-5 shadow-2xl outline-none animate-[soft-rise-in_180ms_ease-out] sm:max-h-[85dvh] sm:p-6"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
