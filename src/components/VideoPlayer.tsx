@@ -298,46 +298,8 @@ export default function VideoPlayer({
   }, [])
 
   useEffect(() => {
-    if (!isPhone) {
-      setMobileFrameScale(1)
-      return
-    }
     const dpr = window.devicePixelRatio || 1
-    if (dpr <= 1.01) {
-      setMobileFrameScale(1)
-      return
-    }
-    let cancelled = false
-    let settled = false
-    const probe = document.createElement('iframe')
-    probe.setAttribute('sandbox', 'allow-scripts')
-    probe.setAttribute('aria-hidden', 'true')
-    probe.tabIndex = -1
-    probe.style.cssText =
-      'position:fixed;left:-9999px;top:0;width:120px;height:40px;border:0;opacity:0;pointer-events:none'
-    probe.src =
-      "data:text/html,<script>parent.postMessage({type:'movix-frame-probe',innerWidth:innerWidth},'*')</script>"
-    const finish = (compensate: boolean) => {
-      if (settled) return
-      settled = true
-      window.removeEventListener('message', onMessage)
-      probe.remove()
-      if (!cancelled) setMobileFrameScale(compensate ? dpr : 1)
-    }
-    const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: unknown; innerWidth?: unknown } | null
-      if (!data || data.type !== 'movix-frame-probe' || typeof data.innerWidth !== 'number') return
-      finish(data.innerWidth < 96)
-    }
-    window.addEventListener('message', onMessage)
-    document.body.appendChild(probe)
-    const timer = window.setTimeout(() => finish(true), 1500)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-      window.removeEventListener('message', onMessage)
-      probe.remove()
-    }
+    setMobileFrameScale(isPhone && dpr > 1.01 ? dpr : 1)
   }, [isPhone])
 
   useEffect(() => {
